@@ -1,0 +1,50 @@
+# The morioh HTTP API with its browser, in one container.
+#
+#   docker compose build
+#   LIQUID_API_KEY=... MORIOH_API_TOKEN=... docker compose up -d
+#   curl -s localhost:8787/v1/health
+#
+# The API listens on 0.0.0.0 inside the container, so it requires the bearer
+# token MORIOH_API_TOKEN; the port is published on 127.0.0.1 only.
+# LIQUID_API_KEY and MORIOH_API_TOKEN come from the environment of the compose
+# command; they are never written into this file or the image. Note that
+# `docker compose config` prints resolved values, so do not paste its output
+# anywhere.
+name: morioh
+services:
+  solver:
+    build: .
+    shm_size: 2g
+    ports:
+      # The session in a browser: http://127.0.0.1:6080/vnc.html
+      #
+      # wayvnc's own 5900 is deliberately NOT published: wayvnc binds 127.0.0.1
+      # inside the container, so a published port is accepted by Docker and then
+      # closed with no bytes. The noVNC bridge runs inside the container and
+      # reaches it. To use a native VNC client instead, bind wayvnc to 0.0.0.0 in
+      # entrypoint.sh and publish 5900 here; that widens the exposure to the
+      # container's docker network, so it is not the default.
+      - "127.0.0.1:6080:6080"
+      # The HTTP API.
+      - "127.0.0.1:8787:8787"
+    environment:
+      # Open weights instead: MORIOH_LIQUID_BASE_URL=http://host.docker.internal:8765
+      # MORIOH_LIQUID_MODEL=d1-2B, with model/server.py running on the host.
+      MORIOH_LIQUID_BASE_URL: ${MORIOH_LIQUID_BASE_URL:-https://api.liquid.ai}
+      MORIOH_LIQUID_MODEL: ${MORIOH_LIQUID_MODEL:-d1.3-ultra}
+      LIQUID_API_KEY: ${LIQUID_API_KEY:-}
+      MORIOH_API_HOST: 0.0.0.0
+      MORIOH_API_TOKEN: ${MORIOH_API_TOKEN:-}
+      MORIOH_BROWSER_CONCURRENCY: ${MORIOH_BROWSER_CONCURRENCY:-10}
+      MORIOH_BROWSER_ARGS: --ozone-platform=wayland
+      MORIOH_HEADLESS: "false"
+      MORIOH_NOVNC_PORT: "6080"
+      MORIOH_WIDGET_CERT_DIR: /app/out/certs
+      MORIOH_SOLVE_OUT_DIR: /app/out/solve
+      MORIOH_REPLAY_OUT_DIR: /app/out/replay
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./out:/app/out
+    # Watch the solves at http://127.0.0.1:6080/vnc.html while the API runs.
+    command: ["node", "dist/apps/api.js"]

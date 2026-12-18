@@ -1,0 +1,9 @@
+# The image installs its own dependencies and builds its own dist. out/ is
+# mounted at run time, so nothing ephemeral belongs in the build context.
+node_modules
+dist
+out
+.git
+*.log
+model/.venv
+**/__pycache__

@@ -1,0 +1,6 @@
+torch
+torchvision
+pillow
+transformers==5.19.*  # 5.27 breaks the model's remote code (kernels decorator)
+fastapi
+uvicorn
