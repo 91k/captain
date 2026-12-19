@@ -1,8 +1,8 @@
-# morioh — method experiments
+# captain — method experiments
 
 Date: 2026-12-06
 Author: George (udp.re), with Claude
-Companion to: `2026-12-06-morioh-design.md` (this prepares Phase 2)
+Companion to: `2026-12-06-captain-design.md` (this prepares Phase 2)
 
 ## Why this exists
 

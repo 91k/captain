@@ -162,7 +162,7 @@ export const recaptchaService: Service<RecaptchaInput> & {
 
     // A real page can be solved on directly (solveUrl): the
     // widget then runs in its own origin and delivers the token to it, which
-    // the morioh widget page does not do. Empty keeps the widget page under the
+    // the captain widget page does not do. Empty keeps the widget page under the
     // target host.
     const screenshotsDir = env.config.solveScreenshotsDir
       ? path.join(

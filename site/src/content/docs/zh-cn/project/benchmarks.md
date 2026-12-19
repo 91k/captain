@@ -3,7 +3,7 @@ title: 基准测试
 description: 测了什么、怎么测的，以及这些数字说明不了什么。
 ---
 
-只有目标站点自己的服务端接受了 token，才算一次成功。下面每个数字都来自运行记录；完整的历史，包括失败和两次测试之间的修复，见 [`docs/results.md`](https://github.com/ichioda/morioh/blob/main/docs/results.md)。
+只有目标站点自己的服务端接受了 token，才算一次成功。下面每个数字都来自运行记录；完整的历史，包括失败和两次测试之间的修复，见 [`docs/results.md`](https://github.com/ichioda/captain/blob/main/docs/results.md)。
 
 ## OpenRouter 上的 decision 模型，reCAPTCHA v2
 

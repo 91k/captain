@@ -1,10 +1,10 @@
-# morioh — container engine: Sway + wayvnc
+# captain — container engine: Sway + wayvnc
 
 Date: 2026-12-07
 Author: George (udp.re), with Claude
 Status: **migrated from weston and verified on the host.** No live solve has run
 in the container: there was no `LIQUID_API_KEY` in this slice.
-Companion to: `2026-12-07-morioh-api.md` (its A5 arm), `2026-12-07-morioh-modules.md`
+Companion to: `2026-12-07-captain-api.md` (its A5 arm), `2026-12-07-captain-modules.md`
 
 ## Intent
 
@@ -19,7 +19,7 @@ is the combination the cf_clearance write-up used for the same purpose.
 | File | Change |
 |---|---|
 | `Dockerfile` | `weston` replaced by `sway` + `wayvnc`, installed **after** the unchanged `npm install` and `npx patchright install --with-deps chromium` layers so the expensive browser layer stays cached. `dbus`, `openssl`, `ca-certificates`, `fonts-liberation`, `novnc`, `websockify` kept. Base stays `node:22-trixie-slim`. |
-| `entrypoint.sh` | `sway -c /dev/null` under `WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1`; `SWAYSOCK` pinned so `swaymsg` can find sway's IPC socket; output mode set to `MORIOH_VIEWPORT_W`x`MORIOH_VIEWPORT_H`; wayvnc on container loopback; websockify bridge to noVNC; both ports waited for. Every weston TLS path is gone: no VNC certificate, no `MORIOH_VNC_TLS*`. |
+| `entrypoint.sh` | `sway -c /dev/null` under `WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1`; `SWAYSOCK` pinned so `swaymsg` can find sway's IPC socket; output mode set to `CAPTAIN_VIEWPORT_W`x`CAPTAIN_VIEWPORT_H`; wayvnc on container loopback; websockify bridge to noVNC; both ports waited for. Every weston TLS path is gone: no VNC certificate, no `CAPTAIN_VNC_TLS*`. |
 | `docker-compose.yml` | Publishes **only** `127.0.0.1:6080` (the noVNC bridge). The Chromium flags, `shm_size: 2g`, the `./out` mount, `extra_hosts` and the idle command are unchanged. |
 
 ## Measured after the migration
@@ -45,9 +45,9 @@ is the combination the cf_clearance write-up used for the same purpose.
   with `status: error`, `reason: internal`; teardown records `browserClosed` and
   `contextClosed` true; exit 1. Both entry paths work
   (`docker compose run --rm solver ...` and `--service-ports`), and
-  `MORIOH_NOVNC=0` turns the bridge off.
+  `CAPTAIN_NOVNC=0` turns the bridge off.
 - **Clean-up.** `docker compose down` removes the container and the network; no
-  morioh container is left running.
+  captain container is left running.
 
 ## Decisions
 

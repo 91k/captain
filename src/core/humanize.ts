@@ -38,10 +38,10 @@ async function drawCursor(page: Page, x: number, y: number, ms: number, click = 
     .evaluate(
       ({ x, y, ms, click }) => {
         const glow = '0 0 6px 2px rgba(255,40,40,.9),0 0 14px 6px rgba(255,0,0,.45)';
-        let el = document.getElementById('morioh-cursor');
+        let el = document.getElementById('captain-cursor');
         if (!el) {
           el = document.createElement('div');
-          el.id = 'morioh-cursor';
+          el.id = 'captain-cursor';
           el.style.cssText =
             'position:fixed;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;pointer-events:none;' +
             `z-index:2147483647;background:#ff2a2a;box-shadow:${glow}`;

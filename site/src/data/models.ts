@@ -23,7 +23,7 @@ export interface Model {
 	/** USD per million input tokens; decision models bill no output tokens. */
 	pricePerM: number;
 	results: Partial<Record<ServiceId, Result>>;
-	/** Set when the model cannot run morioh at all, with the reason. */
+	/** Set when the model cannot run captain at all, with the reason. */
 	broken?: string;
 	brokenZh?: string;
 }

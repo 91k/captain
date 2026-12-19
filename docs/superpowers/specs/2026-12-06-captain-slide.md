@@ -1,4 +1,4 @@
-# morioh — GeeTest v4 slide
+# captain — GeeTest v4 slide
 
 Date: 2026-12-06
 Author: George (udp.re), with Claude
@@ -7,11 +7,11 @@ two author labels. The verify-only texture check, the leftmost-piece guard and
 the fail-closed rule are built; one live solve pass per sample is on disk. The
 "21 px short" finding below was specific to one box set and is corrected in the
 ledger.
-Companion to `2026-12-06-morioh-design.md`.
+Companion to `2026-12-06-captain-design.md`.
 
 ## Intent
 
-Extend morioh from reCAPTCHA v2 tile grids to GeeTest v4 slide challenges, using
+Extend captain from reCAPTCHA v2 tile grids to GeeTest v4 slide challenges, using
 the same hosted d1.2 decision model. The question for the article: does a
 single-pass decision model solve a slide puzzle, and what does the matching step
 actually cost in accuracy, latency and money?

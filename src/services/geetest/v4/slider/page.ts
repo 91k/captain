@@ -1,7 +1,7 @@
 // The GeeTest v4 widget page and the browser session that drives it.
 //
 // Part of the geetest-v4-slider service. Like the reCAPTCHA page, it is a minimal
-// morioh-owned page served by the local proxy under the target hostname, so a
+// captain-owned page served by the local proxy under the target hostname, so a
 // captcha id bound to that domain behaves as it does on the real site. The
 // widget starts in "float" mode: a button the solver clicks, as a person would.
 //
@@ -48,13 +48,13 @@ export function geetestPageHtml(captchaId: string, riskType: string): string {
     '<html lang="en">',
     '<head>',
     '<meta charset="utf-8">',
-    '<title>morioh widget page</title>',
+    '<title>captain widget page</title>',
     '<style>body{font-family:system-ui,sans-serif;margin:48px;color:#222}#captcha{margin-top:24px;width:300px}</style>',
     '<script src="https://static.geetest.com/v4/gt4.js"></script>',
     '</head>',
     '<body>',
-    '<h1>morioh local widget page</h1>',
-    '<p>Served by the morioh proxy under the target hostname.</p>',
+    '<h1>captain local widget page</h1>',
+    '<p>Served by the captain proxy under the target hostname.</p>',
     '<div id="captcha"></div>',
     // The schema allows only hex ids and lowercase risk types, so the JSON
     // cannot close the script tag.

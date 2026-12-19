@@ -3,7 +3,7 @@ title: Models
 description: Pick a decision model, hosted or local, and see which ones have been tested.
 ---
 
-morioh speaks [OpenRouter's Decisions API](https://openrouter.ai/docs/guides/features/decisions-v1), the open standard for decision models. A decision model does not write text: it answers typed questions in one forward pass. morioh only asks two kinds:
+captain speaks [OpenRouter's Decisions API](https://openrouter.ai/docs/guides/features/decisions-v1), the open standard for decision models. A decision model does not write text: it answers typed questions in one forward pass. captain only asks two kinds:
 
 | Question | Example | Answer | Needed by |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Any model that answers `noul` with images can drive every live service. `box` is
 
 Two environment variables pick the model:
 
-| Backend | `MORIOH_MODEL_URL` | `MORIOH_MODEL` | Key |
+| Backend | `CAPTAIN_MODEL_URL` | `CAPTAIN_MODEL` | Key |
 |---|---|---|---|
 | OpenRouter | `https://openrouter.ai` | `typesafe/jev-1.14`, `liquid/d1.3-ultra`, ... | `OPENROUTER_API_KEY` |
 | Liquid API | `https://api.liquid.ai` | `d1.3-ultra`, `d1.3`, `d1.2` | `LIQUID_API_KEY` |
@@ -38,7 +38,7 @@ Which models have been tested, their success rates and their cost per 1,000 solv
 
 ## Provider differences
 
-Decisions API providers do not all behave alike. morioh handles the differences it has met so far:
+Decisions API providers do not all behave alike. captain handles the differences it has met so far:
 
 - **Image size.** Jev rejects images under about 290 px on the short side, and reCAPTCHA tiles are about 100 px. The client scales every image up to at least 300 px before sending it to a Decisions API host.
 - **Boxes.** The Decisions API returns one box per question, and most providers do not serve `box` at all. When a provider rejects it, the GeeTest slider decides by its outline scan alone, and 4x4 reCAPTCHA grids use per-position yes/no questions instead of boxes.
@@ -46,7 +46,7 @@ Decisions API providers do not all behave alike. morioh handles the differences 
 
 ## Running the open weights locally
 
-[`model/server.py`](https://github.com/ichioda/morioh/blob/main/model/server.py) serves Liquid's open-weights `d1-2B` behind the Decisions API, on your own machine:
+[`model/server.py`](https://github.com/ichioda/captain/blob/main/model/server.py) serves Liquid's open-weights `d1-2B` behind the Decisions API, on your own machine:
 
 ```sh
 uv venv -p 3.12 model/.venv

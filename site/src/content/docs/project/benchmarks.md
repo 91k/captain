@@ -3,7 +3,7 @@ title: Benchmarks
 description: What was measured, how, and what the numbers do not show.
 ---
 
-A solve counts only when the target's own server accepted the token. Every number below comes from a run record; the full history, including the failures and the fixes between runs, is in [`docs/results.md`](https://github.com/ichioda/morioh/blob/main/docs/results.md).
+A solve counts only when the target's own server accepted the token. Every number below comes from a run record; the full history, including the failures and the fixes between runs, is in [`docs/results.md`](https://github.com/ichioda/captain/blob/main/docs/results.md).
 
 ## Decision models on OpenRouter, reCAPTCHA v2
 

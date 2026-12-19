@@ -8,8 +8,8 @@ You need Node.js 22 or newer and an API key for a decision model. [OpenRouter](h
 ## Install
 
 ```sh
-git clone https://github.com/ichioda/morioh
-cd morioh
+git clone https://github.com/ichioda/captain
+cd captain
 npm install
 npx patchright install chromium
 npm run build
@@ -21,8 +21,8 @@ The second command downloads the Chromium build the solvers drive.
 
 ```sh
 export OPENROUTER_API_KEY=sk-or-...
-export MORIOH_MODEL_URL=https://openrouter.ai
-export MORIOH_MODEL=typesafe/jev-1.14
+export CAPTAIN_MODEL_URL=https://openrouter.ai
+export CAPTAIN_MODEL=typesafe/jev-1.14
 npm run api
 ```
 

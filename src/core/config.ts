@@ -24,7 +24,7 @@ function bool(name: string, fallback: boolean): boolean {
 }
 
 export const config = {
-  threshold: num('MORIOH_THRESHOLD', 0.5),
+  threshold: num('CAPTAIN_THRESHOLD', 0.5),
   // The share of a tile a boxes region has to cover before the tile is
   // clicked, and how far a region is grown first, as a share of a tile.
   // Measured on hand-labelled 4x4 crops: the model draws a region around the
@@ -32,98 +32,98 @@ export const config = {
   // Padding 0.1 with a 0.05 minimum gave precision 0.95 and recall 0.90,
   // against 1.00 and 0.76 unpadded at 0.10; padding 0.45 dropped precision to
   // 0.39.
-  minOverlap: num('MORIOH_MIN_OVERLAP', 0.05),
-  boxPad: num('MORIOH_BOX_PAD', 0.1),
-  maxRounds: num('MORIOH_MAX_ROUNDS', 8),
-  maxDynamicPasses: num('MORIOH_MAX_DYNAMIC_PASSES', 6),
+  minOverlap: num('CAPTAIN_MIN_OVERLAP', 0.05),
+  boxPad: num('CAPTAIN_BOX_PAD', 0.1),
+  maxRounds: num('CAPTAIN_MAX_ROUNDS', 8),
+  maxDynamicPasses: num('CAPTAIN_MAX_DYNAMIC_PASSES', 6),
   // How many times a dynamic round may press the button while the widget keeps
   // asking for the new images. Each press that is answered with "also check
   // the new images" stays in the same round instead of costing a new one.
-  maxDynamicPresses: num('MORIOH_MAX_DYNAMIC_PRESSES', 3),
-  outDir: process.env.MORIOH_OUT_DIR ?? './out',
-  headless: bool('MORIOH_HEADLESS', false),
-  viewport: { width: num('MORIOH_VIEWPORT_W', 1280), height: num('MORIOH_VIEWPORT_H', 800) },
+  maxDynamicPresses: num('CAPTAIN_MAX_DYNAMIC_PRESSES', 3),
+  outDir: process.env.CAPTAIN_OUT_DIR ?? './out',
+  headless: bool('CAPTAIN_HEADLESS', false),
+  viewport: { width: num('CAPTAIN_VIEWPORT_W', 1280), height: num('CAPTAIN_VIEWPORT_H', 800) },
   // Decision model: https://openrouter.ai (Decisions API v1, model ids like
   // liquid/d1.2), https://api.liquid.ai (Liquid's own API, d1.3-ultra), or
-  // model/server.py for open weights (http://127.0.0.1:8765, MORIOH_MODEL=d1-2B).
-  modelUrl: process.env.MORIOH_MODEL_URL ?? 'https://api.liquid.ai',
+  // model/server.py for open weights (http://127.0.0.1:8765, CAPTAIN_MODEL=d1-2B).
+  modelUrl: process.env.CAPTAIN_MODEL_URL ?? 'https://api.liquid.ai',
   // Pinned: the model id is a literal, never an alias like d1:latest.
-  modelId: process.env.MORIOH_MODEL ?? 'd1.2',
+  modelId: process.env.CAPTAIN_MODEL ?? 'd1.2',
   // Per attempt. A healthy call answers in 0.3-3 s; a sick one hangs to a 504
   // at ~21 s or a 500 at ~10 s (measured 2026-12-10), so a short cut-off plus
   // the retry beats waiting: worst call 35 s -> 6 s, mean 6.2 s -> 1.5 s.
-  modelTimeoutMs: num('MORIOH_MODEL_TIMEOUT_MS', 5_000),
+  modelTimeoutMs: num('CAPTAIN_MODEL_TIMEOUT_MS', 5_000),
   // Total attempts per call (1 attempt + 2 retries).
-  modelRetryAttempts: num('MORIOH_MODEL_RETRY_ATTEMPTS', 3),
-  modelBandLow: num('MORIOH_MODEL_BAND_LOW', 0.35),
-  modelBandHigh: num('MORIOH_MODEL_BAND_HIGH', 0.65),
+  modelRetryAttempts: num('CAPTAIN_MODEL_RETRY_ATTEMPTS', 3),
+  modelBandLow: num('CAPTAIN_MODEL_BAND_LOW', 0.35),
+  modelBandHigh: num('CAPTAIN_MODEL_BAND_HIGH', 0.65),
   // Reload instead of clicking when any tile is still inside the band after the re-ask.
-  reloadUncertain: bool('MORIOH_RELOAD_UNCERTAIN', true),
+  reloadUncertain: bool('CAPTAIN_RELOAD_UNCERTAIN', true),
   // Reload a 4x4 multicaptcha instead of answering it (0/6 accepted, 2026-12-09).
-  reloadMulticaptcha: bool('MORIOH_RELOAD_MULTICAPTCHA', true),
-  modelMethod: (process.env.MORIOH_METHOD ?? 'positional') as SolverMethod,
+  reloadMulticaptcha: bool('CAPTAIN_RELOAD_MULTICAPTCHA', true),
+  modelMethod: (process.env.CAPTAIN_METHOD ?? 'positional') as SolverMethod,
   // The method used for a 4x4 "squares" round when the caller names none. The
   // variant asks for every square holding part of an object, which is what a
   // region plus overlap answers and what sixteen per-tile questions cannot:
   // a fragment of an object reads as "no object" on its own.
-  method4x4: (process.env.MORIOH_METHOD_4X4 ?? 'boxes') as SolverMethod,
+  method4x4: (process.env.CAPTAIN_METHOD_4X4 ?? 'boxes') as SolverMethod,
   // Band re-asks of one grid, in flight at once. A 4x4 can put most of its
   // tiles in the band; at 16 they all go in one batch instead of several.
-  modelPerTileConcurrency: num('MORIOH_PER_TILE_CONCURRENCY', 16),
+  modelPerTileConcurrency: num('CAPTAIN_PER_TILE_CONCURRENCY', 16),
   // Where the self-signed certificate for the target host is written.
-  widgetCertDir: process.env.MORIOH_WIDGET_CERT_DIR ?? './out/certs',
-  // A real page to solve on, instead of the morioh widget page served under the
+  widgetCertDir: process.env.CAPTAIN_WIDGET_CERT_DIR ?? './out/certs',
+  // A real page to solve on, instead of the captain widget page served under the
   // target host. Empty keeps the widget page.
-  solveUrl: process.env.MORIOH_SOLVE_URL ?? '',
+  solveUrl: process.env.CAPTAIN_SOLVE_URL ?? '',
   // Where the per-run grid crops and corpus of an API solve go, one
   // <timestamp>-<random> folder per run. Empty writes none.
-  solveScreenshotsDir: process.env.MORIOH_SCREENSHOTS_DIR ?? '',
+  solveScreenshotsDir: process.env.CAPTAIN_SCREENSHOTS_DIR ?? '',
   // Where the per-run JSONL records of the solve CLI go.
   // When set, every browser session writes a Playwright trace and a video here.
-  recordDir: process.env.MORIOH_RECORD_DIR ?? '',
-  solveOutDir: process.env.MORIOH_SOLVE_OUT_DIR ?? './out/solve',
+  recordDir: process.env.CAPTAIN_RECORD_DIR ?? '',
+  solveOutDir: process.env.CAPTAIN_SOLVE_OUT_DIR ?? './out/solve',
   // Where the per-run JSONL records of the verify CLI go.
-  replayOutDir: process.env.MORIOH_REPLAY_OUT_DIR ?? './out/replay',
+  replayOutDir: process.env.CAPTAIN_REPLAY_OUT_DIR ?? './out/replay',
   // Total budget for one replay.
-  replayTimeoutMs: num('MORIOH_REPLAY_TIMEOUT_MS', 60000),
+  replayTimeoutMs: num('CAPTAIN_REPLAY_TIMEOUT_MS', 60000),
   // Extra browser flags, space separated.
-  browserArgs: (process.env.MORIOH_BROWSER_ARGS ?? '').split(/\s+/).filter(Boolean),
+  browserArgs: (process.env.CAPTAIN_BROWSER_ARGS ?? '').split(/\s+/).filter(Boolean),
   // Pre-click overshoot: the cursor first darts to a point up to ±half this
   // many pixels off-target, then settles. 0 makes one straight move per click.
-  overshootX: num('MORIOH_OVERSHOOT_X', 80),
-  overshootY: num('MORIOH_OVERSHOOT_Y', 40),
+  overshootX: num('CAPTAIN_OVERSHOOT_X', 80),
+  overshootY: num('CAPTAIN_OVERSHOOT_Y', 40),
   // Scales every humanisation and wait delay in the solve path. 1 is the
   // original measured window; 0.5 roughly halves it. Tuned down by watching
   // runs on 2026-12-09: one 3x3 solve at 0.05 took 30 s end to end, most of it
   // network through the proxy, not these delays. Model calls and frame reads are
   // never scaled, and the mouse travel keeps its steps at any pace.
-  pace: num('MORIOH_PACE', 0.05),
+  pace: num('CAPTAIN_PACE', 0.05),
   // The budget for the widget page to load and show the reCAPTCHA iframe, per
   // attempt. A dead residential exit otherwise holds a run for 45 s.
-  widgetTimeoutMs: num('MORIOH_WIDGET_TIMEOUT_MS', 15_000),
+  widgetTimeoutMs: num('CAPTAIN_WIDGET_TIMEOUT_MS', 15_000),
   // How many more times a widget that never loaded is retried, each on the
   // next proxy port (see proxyAttempts in core/proxy.ts).
-  widgetRetries: num('MORIOH_WIDGET_RETRIES', 2),
+  widgetRetries: num('CAPTAIN_WIDGET_RETRIES', 2),
   // Ceilings for the two polls that replaced fixed sleeps: the wait after a
   // button press, and the wait for the widget to replace clicked tiles and
   // stop changing. The replacement can take a few seconds, so the cap is
   // generous: the poll exits as soon as the grid is ready.
-  verifyWaitMs: num('MORIOH_VERIFY_WAIT_MS', 2500),
-  settleMs: num('MORIOH_SETTLE_MS', 4000),
+  verifyWaitMs: num('CAPTAIN_VERIFY_WAIT_MS', 2500),
+  settleMs: num('CAPTAIN_SETTLE_MS', 4000),
   // HTTP API (src/apps/api.ts).
-  apiHost: process.env.MORIOH_API_HOST ?? '127.0.0.1',
-  apiPort: num('MORIOH_API_PORT', 8787),
+  apiHost: process.env.CAPTAIN_API_HOST ?? '127.0.0.1',
+  apiPort: num('CAPTAIN_API_PORT', 8787),
   // Bearer token. Required whenever apiHost is not a loopback address.
-  apiToken: process.env.MORIOH_API_TOKEN ?? '',
+  apiToken: process.env.CAPTAIN_API_TOKEN ?? '',
   // How long a terminal task and its run record are kept before they are gone.
-  taskRetentionMs: num('MORIOH_TASK_RETENTION_MS', 600_000),
+  taskRetentionMs: num('CAPTAIN_TASK_RETENTION_MS', 600_000),
   // How long a queued task may wait for the browser before it fails.
-  queueTimeoutMs: num('MORIOH_QUEUE_TIMEOUT_MS', 300_000),
+  queueTimeoutMs: num('CAPTAIN_QUEUE_TIMEOUT_MS', 300_000),
   // How many browserless services may run at once.
-  analyzeConcurrency: num('MORIOH_ANALYZE_CONCURRENCY', 2),
+  analyzeConcurrency: num('CAPTAIN_ANALYZE_CONCURRENCY', 2),
   // How many browser services (solves) may run at once. Each one is a full
   // browser, so size it to the machine.
-  browserConcurrency: num('MORIOH_BROWSER_CONCURRENCY', 1)
+  browserConcurrency: num('CAPTAIN_BROWSER_CONCURRENCY', 1)
 };
 
 export type Config = typeof config;

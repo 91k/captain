@@ -1,6 +1,6 @@
 # jepasolver — design
 
-> **Superseded** by `2026-12-06-morioh-design.md`. Kept for history: the model,
+> **Superseded** by `2026-12-06-captain-design.md`. Kept for history: the model,
 > browser, target, solver and deliverable decisions in this document have all
 > been replaced. Do not build from this file.
 

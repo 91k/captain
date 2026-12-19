@@ -1,6 +1,6 @@
 // Local proxy, shared by every layer.
 //
-// Serves a morioh-owned page under a target hostname over https (the reCAPTCHA
+// Serves a captain-owned page under a target hostname over https (the reCAPTCHA
 // anchor URL carries a base64 "co" origin, so the page must be served from
 // the target host over https for the widget to behave), and tunnels every
 // other request to the real internet.
@@ -96,7 +96,7 @@ function generateSelfSigned(host: string, certDir: string): { certPath: string; 
     // missing or unreadable: regenerate
   }
 
-  const work = mkdtempSync(path.join(os.tmpdir(), 'morioh-tls-'));
+  const work = mkdtempSync(path.join(os.tmpdir(), 'captain-tls-'));
   const configPath = path.join(work, 'openssl.cnf');
   try {
     writeFileSync(configPath, opensslConfig(host), { mode: 0o600 });
@@ -126,7 +126,7 @@ function generateSelfSigned(host: string, certDir: string): { certPath: string; 
         throw new Error(
           'openssl is not available, so no TLS certificate could be generated for ' +
             host +
-            '; supply one with MORIOH_TLS_CERT / MORIOH_TLS_KEY (or --cert-path/--key-path)'
+            '; supply one with CAPTAIN_TLS_CERT / CAPTAIN_TLS_KEY (or --cert-path/--key-path)'
         );
       }
       throw err;
@@ -138,8 +138,8 @@ function generateSelfSigned(host: string, certDir: string): { certPath: string; 
 }
 
 function loadTls(options: WidgetProxyOptions): TlsMaterial {
-  const envCert = process.env.MORIOH_TLS_CERT;
-  const envKey = process.env.MORIOH_TLS_KEY;
+  const envCert = process.env.CAPTAIN_TLS_CERT;
+  const envKey = process.env.CAPTAIN_TLS_KEY;
   const certPath = options.certPath ?? envCert;
   const keyPath = options.keyPath ?? envKey;
 
@@ -147,7 +147,7 @@ function loadTls(options: WidgetProxyOptions): TlsMaterial {
     return { cert: readFileSync(certPath), key: readFileSync(keyPath) };
   }
   if (certPath || keyPath) {
-    throw new Error('both a certificate and a key are required (MORIOH_TLS_CERT / MORIOH_TLS_KEY)');
+    throw new Error('both a certificate and a key are required (CAPTAIN_TLS_CERT / CAPTAIN_TLS_KEY)');
   }
 
   const certDir = options.certDir ?? path.join(process.cwd(), 'out', 'certs');

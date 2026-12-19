@@ -3,7 +3,7 @@ title: API 参考
 description: HTTP 接口、任务生命周期和错误。
 ---
 
-所有接口都在 `/v1` 下，使用 JSON。设置了 `MORIOH_API_TOKEN` 后，每个请求都需要 `Authorization: Bearer <token>`。
+所有接口都在 `/v1` 下，使用 JSON。设置了 `CAPTAIN_API_TOKEN` 后，每个请求都需要 `Authorization: Bearer <token>`。
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
@@ -49,7 +49,7 @@ Idempotency-Key: 7f3c…
 | `estimatedCost` | 完成后 | 模型成本（美元） |
 | `latency` | 完成后 | 求解耗时（毫秒），不含排队时间 |
 
-`fail` 表示求解运行了但没拿到 token；`error` 表示周边环节出了问题。完成的任务保留 10 分钟（`MORIOH_TASK_RETENTION_MS`）。
+`fail` 表示求解运行了但没拿到 token；`error` 表示周边环节出了问题。完成的任务保留 10 分钟（`CAPTAIN_TASK_RETENTION_MS`）。
 
 | 原因 | 状态 | 含义 |
 |---|---|---|

@@ -13,7 +13,7 @@ description: 接入验证码、测试模型，或分享你的发现。
 
 ## 测试一个模型
 
-1. 让 morioh 指向它：设置 `MORIOH_MODEL_URL` 和 `MORIOH_MODEL`，见[模型](/zh-cn/guides/models/)。不在 OpenRouter 上的模型，可以像 `model/server.py` 那样包装成一个响应 `POST /api/v1/decisions` 的小服务。
+1. 让 captain 指向它：设置 `CAPTAIN_MODEL_URL` 和 `CAPTAIN_MODEL`，见[模型](/zh-cn/guides/models/)。不在 OpenRouter 上的模型，可以像 `model/server.py` 那样包装成一个响应 `POST /api/v1/decisions` 的小服务。
 2. 为每个服务跑一批，并设置校验选项，让目标站点确认每个 token。
 3. 提交 PR，在模型表中加一行，并在数字旁注明环境（代理、并发、日期）。
 

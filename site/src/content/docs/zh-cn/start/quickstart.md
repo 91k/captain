@@ -8,8 +8,8 @@ description: 在本机运行 API 并求解第一个验证码。
 ## 安装
 
 ```sh
-git clone https://github.com/ichioda/morioh
-cd morioh
+git clone https://github.com/ichioda/captain
+cd captain
 npm install
 npx patchright install chromium
 npm run build
@@ -21,8 +21,8 @@ npm run build
 
 ```sh
 export OPENROUTER_API_KEY=sk-or-...
-export MORIOH_MODEL_URL=https://openrouter.ai
-export MORIOH_MODEL=typesafe/jev-1.14
+export CAPTAIN_MODEL_URL=https://openrouter.ai
+export CAPTAIN_MODEL=typesafe/jev-1.14
 npm run api
 ```
 

@@ -1,4 +1,4 @@
-# morioh — design spec
+# captain — design spec
 
 Date: 2026-12-06
 Author: George (udp.re), with Claude
@@ -20,7 +20,7 @@ label.
 | Area | jepasolver spec | This spec | Why |
 |---|---|---|---|
 | Model | local d1-2B only | hosted **d1.2** primary, local d1-2B as arm | removes 3.6 GB weights, the host hop, and the Python 3.9 blocker from the primary path |
-| Browser | plain Playwright, stealth is an anti-goal | **Patchright**; `MORIOH_STEALTH=false` keeps a no-stealth baseline | protocol-level leaks are free to fix; engine fingerprint stays an open question |
+| Browser | plain Playwright, stealth is an anti-goal | **Patchright**; `CAPTAIN_STEALTH=false` keeps a no-stealth baseline | protocol-level leaks are free to fix; engine fingerprint stays an open question |
 | Target | navigate to the demo page and solve in place | **render the widget locally** from `{url, siteKey}`, solve there, return the token | the target site is never loaded; matches how solver vendors work |
 | 3x3 solver | per-tile `noul`, 9 requests | **one montage + 9 positional `noul` in one request**, per-tile fallback for ambiguous tiles | smoke test: 1950 ms vs ~6.3 s, 507 vs 693 tokens, and tile-aligned answers |
 | 4x4 solver | `boxes` + overlap | same positional-`noul` shape, 16 questions | `boxes` failed on the smoke montage (see Evidence) |
@@ -145,7 +145,7 @@ caller --POST /v1/solve {url, siteKey}--> Hono API
 
 ### Local render
 
-The widget is rendered on a morioh-owned page, not on the target site. Google's FAQ
+The widget is rendered on a captain-owned page, not on the target site. Google's FAQ
 states localhost is not in the supported-domain list by default, so the page must
 be served **under the target hostname**: `widgetProxy` answers requests for the
 target host with the local page and `CONNECT`-tunnels everything else
@@ -173,8 +173,8 @@ GET  /v1/health         liveness + model reachability
 ```
 
 The parameter set mirrors 2captcha and anti-captcha, so existing scraper code can
-point at morioh. Defaults: bind `127.0.0.1`; require
-`Authorization: Bearer <MORIOH_API_TOKEN>` whenever the host is not loopback;
+point at captain. Defaults: bind `127.0.0.1`; require
+`Authorization: Bearer <CAPTAIN_API_TOKEN>` whenever the host is not loopback;
 serialise `/v1/solve` behind the queue; `/v1/tiles` stays parallel.
 
 ### Solver core
@@ -236,7 +236,7 @@ per-call usage and cost) and `src/tiles.ts`.
 
 **Phase 6 — Measurement run and arms.** 50 attempts per demo, >= 10 s pacing,
 stop on first `blocked`. Arms: hosted d1.2 + Patchright; hosted d1.2 + plain
-Playwright (`MORIOH_STEALTH=false`); local d1-2B via `model/server.py`.
+Playwright (`CAPTAIN_STEALTH=false`); local d1-2B via `model/server.py`.
 - *Gate:* JSONL plus a report with pass rate per demo and grid type, rounds per
   pass, latency p50/p95, cost per 1,000.
 
@@ -245,7 +245,7 @@ Playwright (`MORIOH_STEALTH=false`); local d1-2B via `model/server.py`.
 ## Implementation status — 2026-12-06
 
 Phase 3 is partly built, ahead of Phases 0-2, as a foundation for method
-experiments (see `2026-12-06-morioh-methods.md`). Nothing here has touched a live
+experiments (see `2026-12-06-captain-methods.md`). Nothing here has touched a live
 widget, and no accuracy claim exists yet.
 
 Built:
@@ -279,7 +279,7 @@ the article, where each number is tagged measured, derived, or vendor-claimed.
    the method-phase probability. The fallback must not overwrite the base value,
    or the per-tile log cannot be re-analysed offline at other thresholds, which
    is a stated goal of the project.
-2. **Fallback decides on `MORIOH_THRESHOLD`** (0.5), the existing single cut. The
+2. **Fallback decides on `CAPTAIN_THRESHOLD`** (0.5), the existing single cut. The
    band (0.35/0.65) decides *whether to re-ask*, not what to do with the answer.
 3. **Criteria policy.** `positional` and `ensemble` carry `criteria` only when the
    caller supplies them, matching the first-round request shape; `perTile` and the
@@ -290,7 +290,7 @@ the article, where each number is tagged measured, derived, or vendor-claimed.
 5. **Ensemble framing.** The negative question's probability is inverted
    (`1 - p_neg`) before averaging. Whether that is a valid complement is an open
    experiment, not a settled assumption.
-6. **Model pin is a tripwire.** Any `MORIOH_LIQUID_MODEL` other than `d1.2` is a hard
+6. **Model pin is a tripwire.** Any `CAPTAIN_LIQUID_MODEL` other than `d1.2` is a hard
    error, so the variable cannot be used to reach `d1:latest` by accident.
 7. **Retries are narrow.** Only 408, 429, 5xx, network failures and timeouts are
    retried; deterministic failures (missing key, bad image, unparseable answer)
@@ -310,7 +310,7 @@ the article, where each number is tagged measured, derived, or vendor-claimed.
 - Rewrite: `src/modelClient.ts` (points at the local Python server),
   `src/solver.ts` (boxes path for 4x4), `src/runner.ts` (navigates to demos),
   `src/recaptcha.ts` (unverified selectors), `README.md` (describes the old
-  architecture), `docker-compose.yml` (`MORIOH_MODEL_URL` at the host model server).
+  architecture), `docker-compose.yml` (`CAPTAIN_MODEL_URL` at the host model server).
 - Add: `src/liquidClient.ts`, `src/tiles.ts`, `src/widgetProxy.ts`,
   `src/widget.ts`, `src/solve.ts`, `src/api.ts`.
 - Dependencies: `hono`, `@hono/zod-validator`, `@hono/node-server` (still not

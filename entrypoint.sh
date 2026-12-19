@@ -15,17 +15,17 @@ set -e
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
-WIDTH="${MORIOH_VIEWPORT_W:-1280}"
-HEIGHT="${MORIOH_VIEWPORT_H:-800}"
-PORT="${MORIOH_VNC_PORT:-5900}"
-NOVNC_PORT="${MORIOH_NOVNC_PORT:-6080}"
-NOVNC="${MORIOH_NOVNC:-1}"
+WIDTH="${CAPTAIN_VIEWPORT_W:-1280}"
+HEIGHT="${CAPTAIN_VIEWPORT_H:-800}"
+PORT="${CAPTAIN_VNC_PORT:-5900}"
+NOVNC_PORT="${CAPTAIN_NOVNC_PORT:-6080}"
+NOVNC="${CAPTAIN_NOVNC:-1}"
 
 export WLR_BACKENDS=headless
 export WLR_RENDERER=pixman
 export WLR_HEADLESS_OUTPUTS=1
 export XDG_SESSION_TYPE=wayland
-export MORIOH_HEADLESS=false
+export CAPTAIN_HEADLESS=false
 
 # sway 1.10 names its IPC socket sway-ipc.<uid>.<pid>.sock, which swaymsg
 # cannot guess; SWAYSOCK pins the path for both.
@@ -65,7 +65,7 @@ done
 export WAYLAND_DISPLAY="$SOCKET"
 
 # Match the output to the configured viewport. Best effort: the browser's own
-# viewport comes from MORIOH_VIEWPORT_W/H, so a failure here is not fatal.
+# viewport comes from CAPTAIN_VIEWPORT_W/H, so a failure here is not fatal.
 i=0
 until swaymsg output HEADLESS-1 mode "${WIDTH}x${HEIGHT}" >/dev/null 2>&1; do
   i=$((i + 1))

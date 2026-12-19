@@ -5,7 +5,7 @@ description: Which decision models work, how well, and what they cost per 1,000 
 
 import ModelTable from '../../components/ModelTable.astro';
 
-Any decision model that takes images and answers yes/no questions can run morioh. Text-only models cannot see the challenge and do not work.
+Any decision model that takes images and answers yes/no questions can run captain. Text-only models cannot see the challenge and do not work.
 
 **In short:** on reCAPTCHA, `liquid/d1.3` solved 25 of 25 at about $0.044 per 1,000, the best balance so far. `cloudflare/clef-flash` and `typesafe/jev-1.14` follow at 96%, and `perplexity/pplx-decider-flash-v1.2` is the cheapest at 80%. Offline, across 31 models, `baseten/groundhog-1` sees best (84 of 100 grids fully right) and `liquid/d1.3` gets 76 at a quarter of its cost. `d1-2B` is free on your own machine. `openai/gpt-6-luna-decisions` does not work: OpenRouter refuses images for it.
 

@@ -80,7 +80,7 @@ interface Harness {
 }
 
 function harness(options?: { services?: Service[]; requireAuth?: boolean; token?: string }): Harness {
-  const dir = mkdtempSync(path.join(tmpdir(), 'morioh-http-test-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'captain-http-test-'));
   const recordPath = path.join(dir, 'runs.jsonl');
   const fake = fakeService();
   const services = options?.services ?? [fake];

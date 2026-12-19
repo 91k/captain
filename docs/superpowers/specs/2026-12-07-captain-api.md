@@ -1,14 +1,14 @@
-# morioh — HTTP API
+# captain — HTTP API
 
 Date: 2026-12-07
 Author: George (udp.re), with Claude
-Companion to: `2026-12-06-morioh-design.md` (this is its Phase 5, and it replaces
+Companion to: `2026-12-06-captain-design.md` (this is its Phase 5, and it replaces
 that spec's API contract section)
-Companion to: `2026-12-06-morioh-slide.md` (the slide service)
+Companion to: `2026-12-06-captain-slide.md` (the slide service)
 
 ## Intent
 
-One local HTTP surface over morioh's two services, so a client application can
+One local HTTP surface over captain's two services, so a client application can
 request a solve, poll it, and collect the token when it is done.
 
 The result is deliberately small — status, token, estimated cost, latency — and
@@ -24,7 +24,7 @@ wants a token never has to parse a decision log.
 | Result | token, challenge, per-tile decisions, usage, latency | status, token, estimatedCost, latency | the hot path is "do I have a token"; detail moves to `GET /v1/runs/:id` |
 | Offline endpoints | `POST /v1/tiles` | removed | offline method experiments stay in `src/methods.ts` and `src/slideCli.ts`; they are tooling, not a service surface |
 | Body shape | nested `input` / `options` / `identity` / `verify` | one flat object per endpoint | fewer concepts for a client to learn; strict validation catches typos |
-| Target identity | `url` + `siteKey` | `siteKey` + `domain` (`url` accepted as an alias) | morioh renders the widget itself, so only the origin matters |
+| Target identity | `url` + `siteKey` | `siteKey` + `domain` (`url` accepted as an alias) | captain renders the widget itself, so only the origin matters |
 | Verification | separate step | optional `verifyUrl` / `verifyEndpoint` on the task | a token lives about two minutes; a separate round trip loses the window |
 
 ## Goals
@@ -71,13 +71,13 @@ wants a token never has to parse a decision log.
 - **Runtime.** Node 22 as shipped, Hono plus Web Standards so the code stays
   Bun-compatible. Hono is not installed yet.
 - **Auth.** Bind `127.0.0.1` by default. `Authorization: Bearer
-  <MORIOH_API_TOKEN>` is required whenever the host is not loopback.
+  <CAPTAIN_API_TOKEN>` is required whenever the host is not loopback.
 
 ## Architecture
 
 The API is a thin layer over the service registry: `type` is resolved through
 `src/services/index.ts`, and every service implements the same contract
-(`docs/superpowers/specs/2026-12-07-morioh-modules.md`). The API owns tasks,
+(`docs/superpowers/specs/2026-12-07-captain-modules.md`). The API owns tasks,
 polling, records and auth; a service owns one captcha.
 
 `type` **is** the service id, so the two values today are `recaptcha-v2` and
@@ -97,7 +97,7 @@ client --POST /v1/tasks--> Hono API
                 v
         reCAPTCHA widget (bframe)
                 |
-        challenge image -> tiles.ts -> Liquid (MORIOH_LIQUID_MODEL) -> clicks -> verify
+        challenge image -> tiles.ts -> Liquid (CAPTAIN_LIQUID_MODEL) -> clicks -> verify
                 |
         tokenReplay (only when verifyUrl / verifyEndpoint was given)
                 |
@@ -340,7 +340,7 @@ The same flow inside Docker, bearer auth enforced off loopback.
 ## Implementation status — 2026-12-07 (contract revised 2026-12-09)
 
 Built, in `src/core/{tasks,http,stats}.ts` and `src/apps/api.ts`, on top of the
-service registry (`2026-12-07-morioh-modules.md`):
+service registry (`2026-12-07-captain-modules.md`):
 
 - **A1 done.** Task store with two pools (one browser, `analyzeConcurrency`
   browserless), retention with a `410` tombstone, idempotency keys, queue
@@ -395,7 +395,7 @@ Deviations from this spec, all deliberate:
 5. **No offline decision endpoints.** `methods.ts` and `slideCli.ts` stay
    experiment tooling. The API exposes solving, polling, verification and
    records.
-6. **`domain` over `url`.** morioh renders the widget locally, so only the origin
+6. **`domain` over `url`.** captain renders the widget locally, so only the origin
    matters; `url` stays as an alias for 2captcha-shaped clients.
 7. **Flat request bodies with strict validation.** One object per endpoint, no
    nested envelopes, unknown fields rejected.

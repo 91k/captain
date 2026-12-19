@@ -236,7 +236,7 @@ async function main(): Promise<void> {
       {
         signal: new AbortController().signal,
         progress: noopProgress,
-        workDir: opts.annotate ?? mkdtempSync(path.join(os.tmpdir(), 'morioh-slide-')),
+        workDir: opts.annotate ?? mkdtempSync(path.join(os.tmpdir(), 'captain-slide-')),
         config
       }
     );

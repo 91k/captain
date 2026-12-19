@@ -1,4 +1,4 @@
-# Morioh: path, models, costs and results
+# Captain: path, models, costs and results
 
 A summary of the project from the first model call (2026-12-06) to the GeeTest
 benchmarks in Docker and the open-weights model (2026-12-18). Every number

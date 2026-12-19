@@ -1,12 +1,12 @@
-# morioh — module standard
+# captain — module standard
 
 Date: 2026-12-07
 Author: George (udp.re), with Claude
 Status: **implemented.** The whole tree was migrated to this standard on
 2026-12-07; `npm run check` (typecheck plus layer lint) is clean and every
 entrypoint was smoke-run.
-Companion to: `2026-12-07-morioh-api.md` (the HTTP surface that will sit on the
-registry), `2026-12-06-morioh-design.md`, `2026-12-06-morioh-slide.md`
+Companion to: `2026-12-07-captain-api.md` (the HTTP surface that will sit on the
+registry), `2026-12-06-captain-design.md`, `2026-12-06-captain-slide.md`
 
 ## Intent
 
@@ -125,7 +125,7 @@ cover the task store and the HTTP layer without a browser, a key or a network.
 | `src/solveCli.ts`, `src/replayCli.ts`, `src/slideCli.ts`, `src/methods.ts` | `src/apps/cli/{solve,verify,slide,methods}.ts` |
 | `src/runner.ts`, `src/solver.ts`, `src/report.ts` | deleted (superseded legacy loop; `/v1/stats` replaces the report) |
 | - | new: `core/{contract,errors,usage,records}.ts`, `services/*/service.ts`, `services/*/index.ts`, `services/index.ts` |
-| - | new, same day: `core/{tasks,http,stats}.ts` and `apps/api.ts` — the task store, the Hono app and the stats reader behind `2026-12-07-morioh-api.md`, each with a `*.test.ts` |
+| - | new, same day: `core/{tasks,http,stats}.ts` and `apps/api.ts` — the task store, the Hono app and the stats reader behind `2026-12-07-captain-api.md`, each with a `*.test.ts` |
 
 Dead configuration went with the legacy loop: `demos`, `attemptsPerDemo`,
 `pacingMs`, `minOverlap`, `stealth` and `channel` are no longer read by

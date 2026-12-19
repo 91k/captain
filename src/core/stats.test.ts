@@ -164,7 +164,7 @@ test('rounds per success is null when no successful record carries rounds', () =
 });
 
 test('readRecords keeps file order, skips a malformed line and reports an unreadable path', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'morioh-stats-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'captain-stats-'));
   try {
     const file = path.join(dir, 'runs.jsonl');
     writeFileSync(

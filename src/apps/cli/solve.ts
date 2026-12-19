@@ -227,7 +227,7 @@ async function main(): Promise<void> {
   // crops, overlays and raw corpus into its own subfolder there.
   const workDir = opts.screenshots
     ? path.resolve(opts.screenshots)
-    : mkdtempSync(path.join(os.tmpdir(), 'morioh-solve-'));
+    : mkdtempSync(path.join(os.tmpdir(), 'captain-solve-'));
   if (opts.screenshots) mkdirSync(workDir, { recursive: true });
 
   const env: ServiceEnv = {

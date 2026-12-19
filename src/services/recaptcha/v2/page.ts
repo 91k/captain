@@ -1,6 +1,6 @@
 // The widget page and the browser session that drives it.
 //
-// Part of the recaptcha service. The page is a minimal morioh-owned page that
+// Part of the recaptcha service. The page is a minimal captain-owned page that
 // hosts the reCAPTCHA widget. It must be served under the target hostname over
 // https, because the anchor URL carries a base64 "co" origin that the widget
 // compares against the page origin; see core/proxy.ts.
@@ -21,7 +21,7 @@ import { ANCHOR_IFRAME } from './dom.js';
 export interface OpenWidgetPageOptions {
   targetHost: string;
   proxyPort: number;
-  // A real page to solve on, instead of the morioh widget page served under the
+  // A real page to solve on, instead of the captain widget page served under the
   // target host. When set, the browser goes straight to it.
   url?: string;
   // The proxy for a real page; the widget page always uses the local one.
@@ -55,12 +55,12 @@ export function widgetPageHtml(siteKey: string): string {
     '<html lang="en">',
     '<head>',
     '<meta charset="utf-8">',
-    '<title>morioh widget page</title>',
+    '<title>captain widget page</title>',
     '<style>body{font-family:system-ui,sans-serif;margin:48px;color:#222}.g-recaptcha{margin-top:24px}</style>',
     '</head>',
     '<body>',
-    '<h1>morioh local widget page</h1>',
-    '<p>Served by the morioh proxy under the target hostname.</p>',
+    '<h1>captain local widget page</h1>',
+    '<p>Served by the captain proxy under the target hostname.</p>',
     '<div class="g-recaptcha" data-sitekey="' + escapeHtml(siteKey) + '"></div>',
     '<script src="https://www.google.com/recaptcha/api.js" async defer></script>',
     '</body>',

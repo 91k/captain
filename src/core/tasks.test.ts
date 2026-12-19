@@ -88,7 +88,7 @@ function storeFor(
   services: Service[],
   overrides: Partial<TaskStoreOptions> = {}
 ): { store: TaskStore; clock: ReturnType<typeof fakeClock>; recordPathFor: (service: Service) => string } {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'morioh-tasks-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'captain-tasks-'));
   const clock = fakeClock();
   const recordPathFor = (service: Service) => path.join(dir, `${service.id}.jsonl`);
   const store = createTaskStore({ services, now: clock.now, recordPathFor, closeTimeoutMs: 50, ...overrides });

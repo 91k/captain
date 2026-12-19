@@ -13,7 +13,7 @@ Bug reports and ideas are welcome as issues too.
 
 ## Benchmark a model
 
-1. Point morioh at it: `MORIOH_MODEL_URL` and `MORIOH_MODEL`, see [Models](/guides/models/). A model that is not on OpenRouter can be wrapped in a small server that answers `POST /api/v1/decisions`, as `model/server.py` does.
+1. Point captain at it: `CAPTAIN_MODEL_URL` and `CAPTAIN_MODEL`, see [Models](/guides/models/). A model that is not on OpenRouter can be wrapped in a small server that answers `POST /api/v1/decisions`, as `model/server.py` does.
 2. Run a batch per service with a verify option set, so the target confirms every token.
 3. Open a PR adding a row to the models table, with the setup (proxies, concurrency, date) next to the numbers.
 

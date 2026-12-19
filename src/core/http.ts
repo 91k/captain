@@ -200,7 +200,7 @@ export function createApp(options: ApiOptions): Hono {
     }
 
     const check = async (): Promise<VerifyOutcome> => {
-      const workDir = mkdtempSync(path.join(os.tmpdir(), 'morioh-verify-'));
+      const workDir = mkdtempSync(path.join(os.tmpdir(), 'captain-verify-'));
       const env: ServiceEnv = {
         signal: new AbortController().signal,
         progress: noopProgress,

@@ -2,7 +2,7 @@
 // named questions; a decision model answers each question in one forward pass
 // (a probability for `noul`, a box for `boxes`) and generates no tokens.
 //
-// Two wire formats, picked by MORIOH_MODEL_URL's host:
+// Two wire formats, picked by CAPTAIN_MODEL_URL's host:
 //   - OpenRouter's Decisions API v1 (POST /api/v1/decisions): the default, the
 //     multi-vendor standard. openrouter.ai, and any other host, such as
 //     model/server.py for local open weights.
@@ -91,7 +91,7 @@ export interface DecideOptions {
 
 const BODY_LIMIT = 600;
 const MIN_SIDE = 300;
-const USER_AGENT = 'morioh/0.1 (research)';
+const USER_AGENT = 'captain/0.1 (research)';
 
 function host(): string {
   return new URL(config.modelUrl).hostname;

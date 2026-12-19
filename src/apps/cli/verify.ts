@@ -124,7 +124,7 @@ async function main(): Promise<void> {
   const env: ServiceEnv = {
     signal: new AbortController().signal,
     progress: noopProgress,
-    workDir: mkdtempSync(path.join(os.tmpdir(), 'morioh-verify-')),
+    workDir: mkdtempSync(path.join(os.tmpdir(), 'captain-verify-')),
     config: withConfig({ headless: opts.headless, replayTimeoutMs: opts.timeoutMs })
   };
 

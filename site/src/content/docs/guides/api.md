@@ -3,7 +3,7 @@ title: API reference
 description: The HTTP endpoints, the task lifecycle, and the errors.
 ---
 
-All endpoints are under `/v1` and speak JSON. With `MORIOH_API_TOKEN` set, every request needs `Authorization: Bearer <token>`.
+All endpoints are under `/v1` and speak JSON. With `CAPTAIN_API_TOKEN` set, every request needs `Authorization: Bearer <token>`.
 
 | Method | Path | What it does |
 |---|---|---|
@@ -49,7 +49,7 @@ The response is `202` with a `Location` header while the task runs, or `200` onc
 | `estimatedCost` | finished | model cost in USD |
 | `latency` | finished | solve time in ms, queue time excluded |
 
-`fail` means the solve ran and did not get a token. `error` means something around it broke. Finished tasks are kept for 10 minutes (`MORIOH_TASK_RETENTION_MS`).
+`fail` means the solve ran and did not get a token. `error` means something around it broke. Finished tasks are kept for 10 minutes (`CAPTAIN_TASK_RETENTION_MS`).
 
 | Reason | Status | Meaning |
 |---|---|---|

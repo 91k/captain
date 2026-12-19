@@ -32,9 +32,9 @@ function usage(): string {
   return [
     'usage: node dist/apps/api.js',
     '',
-    '  MORIOH_API_HOST    bind address (default ' + config.apiHost + ')',
-    '  MORIOH_API_PORT    bind port (default ' + config.apiPort + ')',
-    '  MORIOH_API_TOKEN   bearer token, required when the host is not loopback',
+    '  CAPTAIN_API_HOST    bind address (default ' + config.apiHost + ')',
+    '  CAPTAIN_API_PORT    bind port (default ' + config.apiPort + ')',
+    '  CAPTAIN_API_TOKEN   bearer token, required when the host is not loopback',
     '',
     '  --help           print this and exit'
   ].join('\n');
@@ -49,7 +49,7 @@ function main(): void {
   const requireAuth = !LOOPBACK_HOSTS.includes(config.apiHost);
   if (requireAuth && !config.apiToken) {
     process.stderr.write(
-      'error: MORIOH_API_TOKEN is required when the API host is not a loopback address\n'
+      'error: CAPTAIN_API_TOKEN is required when the API host is not a loopback address\n'
     );
     process.exit(1);
   }
@@ -69,7 +69,7 @@ function main(): void {
   const server = serve(
     { fetch: app.fetch, hostname: config.apiHost, port: config.apiPort },
     (info) => {
-      process.stdout.write('morioh api listening on http://' + info.address + ':' + info.port + '\n');
+      process.stdout.write('captain api listening on http://' + info.address + ':' + info.port + '\n');
     }
   );
 

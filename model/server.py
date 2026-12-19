@@ -3,7 +3,7 @@
 POST /api/v1/decisions takes the v1 request ({model, state, questions}, images
 as image_url data-URL parts in a state array) and returns the v1 response
 ({answers, usage}), so the client that calls OpenRouter calls this too: point
-MORIOH_MODEL_URL here and set MORIOH_MODEL to the open model's id. Runs on the
+CAPTAIN_MODEL_URL here and set CAPTAIN_MODEL to the open model's id. Runs on the
 Mac host (mps, bf16).
 
 Limits:
@@ -28,7 +28,7 @@ MODEL_ID = os.environ.get('D1_MODEL', 'LiquidAI/d1-2B')
 DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 DTYPE = torch.float32 if DEVICE == 'cpu' else torch.bfloat16
 
-app = FastAPI(title='morioh d1 server')
+app = FastAPI(title='captain d1 server')
 model = None
 lock = threading.Lock()
 

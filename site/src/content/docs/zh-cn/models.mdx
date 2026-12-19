@@ -5,7 +5,7 @@ description: 哪些决策模型可用、效果如何、每千次求解的成本�
 
 import ModelTable from '../../../components/ModelTable.astro';
 
-任何能接收图片并回答是/否问题的决策模型都可以运行 morioh。纯文本模型看不到验证码图片，无法使用。
+任何能接收图片并回答是/否问题的决策模型都可以运行 captain。纯文本模型看不到验证码图片，无法使用。
 
 **简而言之：** 在 reCAPTCHA 上，`liquid/d1.3` 25/25 全部通过，每千次约 $0.044，是最均衡的选择；`cloudflare/clef-flash`（96%）和 `typesafe/jev-1.14`（96%）紧随其后，`perplexity/pplx-decider-flash-v1.2` 最便宜（80%）。离线测试 31 个模型时，`baseten/groundhog-1` 最准（100 道中 84 道全对），`liquid/d1.3` 以约 1/4 的成本做到 76 道。`d1-2B` 在你自己的机器上免费运行。`openai/gpt-6-luna-decisions` 无法使用：OpenRouter 拒绝为它处理图片。
 

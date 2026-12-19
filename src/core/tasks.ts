@@ -353,7 +353,7 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
   async function execute(task: Task, pool: Pool): Promise<void> {
     pool.running.add(task.id);
     task.startedAt = now();
-    const workDir = mkdtempSync(path.join(os.tmpdir(), 'morioh-task-'));
+    const workDir = mkdtempSync(path.join(os.tmpdir(), 'captain-task-'));
     const env: ServiceEnv = {
       signal: task.abort.signal,
       progress: {
@@ -380,9 +380,9 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
       pool.running.delete(task.id);
       // A leftover scratch directory is not worth failing a finished run over.
       try {
-        // MORIOH_KEEP_WORKDIR=1 keeps the scratch directory, which is where the
+        // CAPTAIN_KEEP_WORKDIR=1 keeps the scratch directory, which is where the
         // round images are written. It is for looking at a run, not for use.
-        if (process.env.MORIOH_KEEP_WORKDIR !== '1') rmSync(workDir, { recursive: true, force: true });
+        if (process.env.CAPTAIN_KEEP_WORKDIR !== '1') rmSync(workDir, { recursive: true, force: true });
       } catch {
         // ignored on purpose
       }

@@ -1,6 +1,6 @@
 // The GeeTest v4 service: a live slide solve in a real browser.
 //
-// The service starts the local widget proxy, opens a morioh page that runs the
+// The service starts the local widget proxy, opens a captain page that runs the
 // GeeTest widget under the target hostname, solves the slide (solve.ts), and
 // optionally sends the result to the target's own check. Analysis of a single
 // image without a browser stays in the geetest-v4-slider-analysis service.

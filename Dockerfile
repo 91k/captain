@@ -1,8 +1,8 @@
-# Browser side of morioh: headful Patchright Chromium under a headless Sway
+# Browser side of captain: headful Patchright Chromium under a headless Sway
 # compositor with wayvnc for viewing.
 #
 # The image runs the HTTP API (dist/apps/api.js) by default. No secret is
-# baked in: LIQUID_API_KEY and MORIOH_API_TOKEN are passed at run time.
+# baked in: LIQUID_API_KEY and CAPTAIN_API_TOKEN are passed at run time.
 #
 # Base: Debian trixie, for two measured reasons. Node 22 is in the official
 # node:22-trixie-slim image, so no extra repository is needed, and sway and
@@ -35,8 +35,8 @@ RUN npm run build
 ENV XDG_RUNTIME_DIR=/tmp/xdg \
     WAYLAND_DISPLAY=wayland-1 \
     XDG_SESSION_TYPE=wayland \
-    MORIOH_BROWSER_ARGS=--ozone-platform=wayland \
-    MORIOH_HEADLESS=false
+    CAPTAIN_BROWSER_ARGS=--ozone-platform=wayland \
+    CAPTAIN_HEADLESS=false
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

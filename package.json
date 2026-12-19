@@ -1,5 +1,5 @@
 {
-  "name": "morioh",
+  "name": "captain",
   "version": "0.1.0",
   "private": true,
   "description": "Can a small decision model (Liquid d1) solve captchas in a real browser? reCAPTCHA v2 and GeeTest v4 slide behind one HTTP API.",

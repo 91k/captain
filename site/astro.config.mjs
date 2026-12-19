@@ -3,8 +3,8 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
 // The project's name and repository live here and in the page text only.
-const NAME = 'morioh';
-const REPO = 'https://github.com/ichioda/morioh';
+const NAME = 'captain';
+const REPO = 'https://github.com/ichioda/captain';
 
 export default defineConfig({
 	integrations: [

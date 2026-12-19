@@ -3,9 +3,9 @@ title: Responsible use
 description: What this project is for.
 ---
 
-morioh is a research project: it measures how far a small decision model gets on real captchas, and the benchmarks were run against the captcha vendors' and solver services' own public demo pages.
+captain is a research project: it measures how far a small decision model gets on real captchas, and the benchmarks were run against the captcha vendors' and solver services' own public demo pages.
 
-Captchas protect real sites. Use morioh only on systems you own or have permission to test. Running it against someone else's site can break their terms of service and the law.
+Captchas protect real sites. Use captain only on systems you own or have permission to test. Running it against someone else's site can break their terms of service and the law.
 
 ## License
 
