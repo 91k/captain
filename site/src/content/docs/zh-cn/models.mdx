@@ -1,0 +1,42 @@
+---
+title: 模型兼容性
+description: 哪些决策模型可用、效果如何、每千次求解的成本是多少。
+---
+
+import ModelTable from '../../../components/ModelTable.astro';
+
+任何能接收图片并回答是/否问题的决策模型都可以运行 morioh。纯文本模型看不到验证码图片，无法使用。
+
+**简而言之：** 在 reCAPTCHA 上，`liquid/d1.3` 25/25 全部通过，每千次约 $0.044，是最均衡的选择；`cloudflare/clef-flash`（96%）和 `typesafe/jev-1.14`（96%）紧随其后，`perplexity/pplx-decider-flash-v1.2` 最便宜（80%）。离线测试 31 个模型时，`baseten/groundhog-1` 最准（100 道中 84 道全对），`liquid/d1.3` 以约 1/4 的成本做到 76 道。`d1-2B` 在你自己的机器上免费运行。`openai/gpt-6-luna-decisions` 无法使用：OpenRouter 拒绝为它处理图片。
+
+## 按验证码查看结果
+
+只有目标站点自己的服务端接受了，才算一次成功。成本是每千次校验通过的模型费用，代理费用另计。各行的测试方式不同，比较时请注意。标注*旧版 harness* 的行是在两处求解器修复（被拒的提交和重复的多图题会提前结束尝试）之前测的，会低估这些模型。
+
+### reCAPTCHA v2
+
+<ModelTable service="recaptcha-v2" lang="zh" />
+
+### reCAPTCHA v2，离线
+
+<ModelTable service="recaptcha-v2-offline" lang="zh" />
+
+100 道 3x3 网格，由真实且带标注的 reCAPTCHA 方格拼成，每个方格的答案都已知。成功率是模型恰好选对全部方格的网格比例，成本按每千道网格计。不用浏览器也不用代理，所有模型看到的是同样的图片。它测的是"眼睛"而不是"手"：实时流程还能再看替换后的方格、换新题，所以实时成功率更高。精确率和召回率见[基准测试](/zh-cn/project/benchmarks/)。
+
+### GeeTest v4 滑块
+
+<ModelTable service="geetest-v4-slider" lang="zh" />
+
+离线测试重放 40 道答案已知的存档题。滑块完全不用模型也解出了全部 40 道，所以在 GeeTest 上模型主要用来判定难以区分的情况。
+
+## 所有模型
+
+决策模型只按输入 token 计费，所以在测试之前，每百万 token 的价格是最公平的比较。价格来自 2026-12-19 的 OpenRouter 模型列表。这里只列出能接收图片的模型：验证码是图片，纯文本的决策模型无法求解。
+
+<ModelTable lang="zh" />
+
+测试过某个模型？[提交你的结果](/zh-cn/project/contributing/#测试一个模型)。列出 OpenRouter 上当前支持图片的决策模型：
+
+```sh
+curl -s 'https://openrouter.ai/api/v1/models?output_modalities=decisions&input_modalities=image'
+```

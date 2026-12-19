@@ -1,0 +1,45 @@
+---
+title: morioh
+description: A model-agnostic, multi-service captcha solving framework.
+template: splash
+hero:
+  tagline: Real browsers, one HTTP API, and a decision model that only has to answer "yes or no?" and "where?".
+  image:
+    file: ../../assets/banner.jpg
+  actions:
+    - text: Quick start
+      link: /start/quickstart/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/ichioda/morioh
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+You post a task. A pool of headful Chromium browsers opens the challenge, asks a vision model what it sees, clicks or drags like a person, and returns the token. Each captcha type is a plug-in service behind the same API, and the model is a setting, not a dependency.
+
+<CardGrid stagger>
+	<Card title="Multi-service" icon="puzzle">
+		reCAPTCHA v2 and GeeTest v4 today. Each captcha is one folder with its own input schema.
+	</Card>
+	<Card title="Model-agnostic" icon="random">
+		Speaks OpenRouter's Decisions API, so any decision model served there can drive it. Liquid's API and a local open-weights server work too.
+	</Card>
+	<Card title="Built for concurrency" icon="rocket">
+		An async task queue feeds a pool of browsers. Every task can carry its own proxy.
+	</Card>
+	<Card title="Measured, not promised" icon="approve-check">
+		48/50 verified on reCAPTCHA v2 and 48/50 on GeeTest v4, checked by the target's own server.
+	</Card>
+</CardGrid>
+
+## At a glance
+
+| Captcha | Service | Verified | Median | Model cost per solve |
+|---|---|:-:|:-:|:-:|
+| reCAPTCHA v2 | `recaptcha-v2` | 48/50 | 15.9 s | $0.00005 |
+| GeeTest v4 slide | `geetest-v4-slider` | 48/50 | 12.3 s | $0.00003 |
+
+See [Benchmarks](/project/benchmarks/) for how these were measured and what they do not show.

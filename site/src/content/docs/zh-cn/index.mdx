@@ -1,0 +1,45 @@
+---
+title: morioh
+description: 与模型无关的多服务验证码求解框架。
+template: splash
+hero:
+  tagline: 真实浏览器，一个 HTTP API，决策模型只需回答"是还是否"和"在哪里"。
+  image:
+    file: ../../../assets/banner.jpg
+  actions:
+    - text: 快速开始
+      link: /zh-cn/start/quickstart/
+      icon: right-arrow
+    - text: 在 GitHub 上查看
+      link: https://github.com/ichioda/morioh
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+提交一个任务后，一组有头 Chromium 浏览器会打开验证码，询问视觉模型看到了什么，像真人一样点击或拖动，然后返回 token。每种验证码都是同一个 API 下的插件式服务，而模型只是一个配置项，不是硬依赖。
+
+<CardGrid stagger>
+	<Card title="多服务" icon="puzzle">
+		目前支持 reCAPTCHA v2 和 GeeTest v4。每种验证码一个目录，有独立的输入校验。
+	</Card>
+	<Card title="与模型无关" icon="random">
+		使用 OpenRouter 的 Decisions API，那里的任何决策模型都可以驱动它。Liquid 的 API 和本地开源权重服务同样可用。
+	</Card>
+	<Card title="为并发设计" icon="rocket">
+		异步任务队列驱动浏览器池，每个任务都可以带自己的代理。
+	</Card>
+	<Card title="实测，而非承诺" icon="approve-check">
+		reCAPTCHA v2 校验通过 48/50，GeeTest v4 48/50，均由目标站点自己的服务端确认。
+	</Card>
+</CardGrid>
+
+## 概览
+
+| 验证码 | 服务 | 校验通过 | 中位耗时 | 单次模型成本 |
+|---|---|:-:|:-:|:-:|
+| reCAPTCHA v2 | `recaptcha-v2` | 48/50 | 15.9 s | $0.00005 |
+| GeeTest v4 滑块 | `geetest-v4-slider` | 48/50 | 12.3 s | $0.00003 |
+
+测试方式和这些数字说明不了什么，见[基准测试](/zh-cn/project/benchmarks/)。

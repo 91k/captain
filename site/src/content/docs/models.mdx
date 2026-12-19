@@ -1,0 +1,42 @@
+---
+title: Model compatibility
+description: Which decision models work, how well, and what they cost per 1,000 solves.
+---
+
+import ModelTable from '../../components/ModelTable.astro';
+
+Any decision model that takes images and answers yes/no questions can run morioh. Text-only models cannot see the challenge and do not work.
+
+**In short:** on reCAPTCHA, `liquid/d1.3` solved 25 of 25 at about $0.044 per 1,000, the best balance so far. `cloudflare/clef-flash` and `typesafe/jev-1.14` follow at 96%, and `perplexity/pplx-decider-flash-v1.2` is the cheapest at 80%. Offline, across 31 models, `baseten/groundhog-1` sees best (84 of 100 grids fully right) and `liquid/d1.3` gets 76 at a quarter of its cost. `d1-2B` is free on your own machine. `openai/gpt-6-luna-decisions` does not work: OpenRouter refuses images for it.
+
+## Results by captcha
+
+A solve counts only when the target's own server accepted it. Cost is the model's bill per 1,000 verified solves; proxies are extra. Setups differ between rows, so compare with care. Rows marked *older harness* ran before two solver fixes (refused presses and repeated sequences ended attempts early), so they understate those models.
+
+### reCAPTCHA v2
+
+<ModelTable service="recaptcha-v2" />
+
+### reCAPTCHA v2, offline
+
+<ModelTable service="recaptcha-v2-offline" />
+
+100 3x3 grids built from real, labelled reCAPTCHA tiles, with the answer known for every tile. Success is the share of grids where the model picked exactly the right tiles; cost is per 1,000 grids. No browser and no proxy, so every model sees the same images. It measures the eyes, not the hands: the live loop also gets second looks at replaced tiles and fresh challenges, which is why live success runs higher. See [Benchmarks](/project/benchmarks/) for precision and recall.
+
+### GeeTest v4 slide
+
+<ModelTable service="geetest-v4-slider" />
+
+Offline runs replay 40 saved challenges with known answers. The slider also solved all 40 with no model at all, so on GeeTest the model mostly breaks ties.
+
+## All models
+
+Decision models bill input tokens only, so the price per million tokens is the fair comparison until a model is tested. Prices are from OpenRouter's list on 2026-12-19. Only models that take images are listed: a captcha is a picture, so text-only decision models cannot solve one.
+
+<ModelTable />
+
+Tested one? [Add your results](/project/contributing/#benchmark-a-model). To list the image-capable decision models on OpenRouter right now:
+
+```sh
+curl -s 'https://openrouter.ai/api/v1/models?output_modalities=decisions&input_modalities=image'
+```
