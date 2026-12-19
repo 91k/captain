@@ -54,6 +54,7 @@ import {
   readRoundState,
   readTileState,
   readTileStates,
+  readWidgetSnapshot,
   reloadBox,
   readToken,
   resetDynamicTile,
@@ -66,7 +67,7 @@ import {
 } from './dom.js';
 import { clickCheckbox } from './page.js';
 import { renderDecisionOverlay } from './overlay.js';
-import { classifyPress, type PressEvidence, type PressRecord } from './press.js';
+import { classifyPress, localRejection, waitForNewImages, type PressEvidence, type PressRecord } from './press.js';
 import { gridDim, solveTileImage, solveTiles } from './tiles.js';
 import { saveRaw, watchWidget, type WidgetMeta } from './widget.js';
 
@@ -189,7 +190,7 @@ export interface SolveRound {
   // Set when the round ended by reloading the challenge instead of (or after) a
   // verdict: why, the in-band tiles for 'reload_uncertain', and whether the
   // widget acked the reload.
-  reload?: { reason: 'reload_uncertain' | 'reload_continuation' | 'reload_multicaptcha'; tiles: number[]; acked: boolean };
+  reload?: { reason: 'reload_uncertain' | 'reload_continuation' | 'reload_multicaptcha' | 'reload_select_more' | 'reload_unanswered'; tiles: number[]; acked: boolean };
   // Kept for the record shape: a round that never got a readable grid.
   gridNotReady: boolean;
 }
@@ -284,6 +285,9 @@ export function tilesReplaced(beforeSrcs: string[], afterSrcs: string[], clicked
     return after !== '' && after !== (beforeSrcs[tile] ?? '');
   });
 }
+
+// Sequences reloaded per attempt before one is answered.
+const MULTICAPTCHA_RELOADS = 2;
 
 // How long the token is waited for after the widget said it had issued one.
 const TOKEN_WAIT_MS = 5000;
@@ -564,6 +568,7 @@ export async function solveChallenge(options: SolveOptions): Promise<SolveResult
   let outcome: SolveOutcome = 'error';
   let token: string | undefined;
   let stalled = false;
+  let multicaptchaReloads = 0;
   let tokenLost = false;
   const watch = watchWidget(options.page);
 
@@ -697,7 +702,15 @@ export async function solveChallenge(options: SolveOptions): Promise<SolveResult
       };
 
       // ---- a 4x4 sequence: measured 0/6 accepted, so take a fresh challenge ----
-      if (config.reloadMulticaptcha && widget?.challengeType === 'multicaptcha') {
+      // At most MULTICAPTCHA_RELOADS times: a session Google keeps serving
+      // sequences to would otherwise spend every round reloading and never
+      // ask the model anything (3 of 8 failures on 2026-12-19).
+      if (
+        config.reloadMulticaptcha &&
+        widget?.challengeType === 'multicaptcha' &&
+        multicaptchaReloads < MULTICAPTCHA_RELOADS
+      ) {
+        multicaptchaReloads += 1;
         await watch.idle();
         if (options.screenshotsDir && watch.grid) {
           // Kept for labelling even though it is not answered.
@@ -932,8 +945,16 @@ export async function solveChallenge(options: SolveOptions): Promise<SolveResult
       let acked = false;
       let attempts = 0;
       let pressMethod: 'mouse' | 'dom' | null = null;
-      while (!acked && attempts < 2) {
+      let unackedSnapshot: unknown = null;
+      while (!acked && attempts < 3) {
         attempts += 1;
+        if (attempts === 3) {
+          // A third press only when the widget asked to see the new images
+          // first: give the fade-in time to finish, then press again.
+          const shown = await readWidgetSnapshot(frame).catch(() => null);
+          if (!shown || !waitForNewImages(shown.errors)) break;
+          await randomDelay(1500, 2000);
+        }
         // The first press is a humanised mouse click. A widget that ignores it
         // gets a click in the DOM, which is what reaches its handler.
         const method = attempts === 1 ? 'mouse' : 'dom';
@@ -959,28 +980,45 @@ export async function solveChallenge(options: SolveOptions): Promise<SolveResult
       }
 
       if (!acked) {
-        // The widget never answered the press. That is not a verdict, so the
-        // round is recorded as stalled and the attempt ends instead of
-        // spending the round budget on guesses.
-        stalled = true;
-        presses.push({
-          press: pressCount + 1,
-          label: before?.verifyLabel ?? null,
-          selectedBefore: beforeVerify?.selectedCount ?? 0,
-          clickedSinceLastPress: allClicked.length,
-          outcome: 'unknown',
-          signal: null,
-          pressMethod: null,
-          errors: [],
-          targetAfter: null,
-          imageHashBefore: beforeVerify?.imageHash ?? null,
-          imageHashAfter: null,
-          serverVerdict: null,
-          verdictSource: 'dom'
-        });
-        pushRound();
-        outcome = 'rounds_exhausted';
-        break;
+        // What the widget looked like when it ignored the press.
+        const snapshot = await readWidgetSnapshot(frame).catch(() => null);
+        unackedSnapshot = snapshot;
+        // An unanswered press is not the end of the attempt while the widget
+        // still answers a reload. A dynamic grid with too few tiles is refused
+        // on the page ("Please select all matching images."), a press during a
+        // fade-in can be refused ("Please also check the new images."), and
+        // some presses are dropped silently. Answering the same grid again
+        // repeats the miss, so take a fresh challenge; only a reload that is
+        // ignored too ends the attempt as stalled.
+        {
+          const rejected = !!snapshot && localRejection(snapshot.errors);
+          presses.push({
+            snapshot,
+            press: pressCount + 1,
+            label: before?.verifyLabel ?? null,
+            selectedBefore: beforeVerify?.selectedCount ?? 0,
+            clickedSinceLastPress: allClicked.length,
+            outcome: rejected ? 'rejection' : 'unknown',
+            signal: null,
+            pressMethod: 'mouse',
+            errors: snapshot?.errors ?? [],
+            targetAfter: null,
+            imageHashBefore: beforeVerify?.imageHash ?? null,
+            imageHashAfter: null,
+            serverVerdict: null,
+            verdictSource: 'dom'
+          });
+          const ok = await pressReload(options.page, frame, pace, ackTimeout);
+          reload = { reason: rejected ? 'reload_select_more' : 'reload_unanswered', tiles: [], acked: ok };
+          pushRound();
+          if (!ok) {
+            stalled = true;
+            outcome = 'rounds_exhausted';
+            break;
+          }
+          await pacedDelay(600, 1000, pace);
+          continue;
+        }
       }
 
       // ---- the verdict, read from named states on a short poll ----

@@ -35,6 +35,8 @@ export interface PressEvidence {
 }
 
 export interface PressRecord {
+  /** Diagnostic: the widget as it looked when a press went unanswered. */
+  snapshot?: unknown;
   press: number;
   /** The button label that was pressed: VERIFY, NEXT or SKIP. */
   label: string | null;
@@ -65,6 +67,17 @@ export interface PressRecord {
 // blocked message "Please try again later." is not read as a rejection.
 const REJECTIONS = [/please try again\s*\./i, /select all matching images/i, /select around the object/i];
 const MORE_IMAGES = /also check the new images/i;
+
+/** True when the visible errors reject the challenge. Used for a press the
+ * widget refused on the page without asking the server. */
+export function localRejection(errors: string[]): boolean {
+  return errors.some((error) => REJECTIONS.some((pattern) => pattern.test(error)));
+}
+
+/** True when the widget refused a press until the new images have been seen. */
+export function waitForNewImages(errors: string[]): boolean {
+  return errors.some((error) => MORE_IMAGES.test(error));
+}
 
 function sameText(before: string, after: string | null): boolean {
   if (after === null) return false;

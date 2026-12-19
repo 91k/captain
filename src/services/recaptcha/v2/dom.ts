@@ -646,6 +646,26 @@ export async function resetDynamicTile(frame: Frame, index: number): Promise<voi
   );
 }
 
+/** Diagnostic: every tile's class and inline style, and the visible error and
+ * button text, as the widget shows them right now. */
+export async function readWidgetSnapshot(frame: Frame): Promise<{ tiles: string[]; errors: string[]; button: string }> {
+  return frame.evaluate(
+    (opts: { tile: string; error: string; verify: string }) => {
+      const visible = (el: Element): boolean => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
+      return {
+        tiles: Array.from(document.querySelectorAll(opts.tile)).map((t) => {
+          const el = t as HTMLElement;
+          const img = el.querySelector('img');
+          return el.className + (el.style.cssText ? ' {' + el.style.cssText + '}' : '') + (img ? ' img:' + (img.complete ? 'loaded' : 'loading') : ' img:none');
+        }),
+        errors: Array.from(document.querySelectorAll(opts.error)).filter(visible).map((e) => (e.textContent ?? '').trim()),
+        button: (document.querySelector(opts.verify)?.className ?? '') + ' ' + (document.querySelector(opts.verify)?.textContent ?? '')
+      };
+    },
+    { tile: TILE, error: ERROR_NODES, verify: VERIFY_BUTTON }
+  );
+}
+
 /**
  * Presses the verify button by dispatching its click inside the frame. A
  * humanised mouse click is tried first; some pages ignore it, and this is what
