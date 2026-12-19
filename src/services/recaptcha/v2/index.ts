@@ -17,4 +17,4 @@ export { type SolveOutcome, type SolveResult } from './solve.js';
 export { type ReplayOptions, type ReplayResult } from './verify.js';
 
 export type { GridSize, SolverMethod } from '../../../core/config.js';
-export type { Criteria } from '../../../core/model/liquid.js';
+export type { Criteria } from '../../../core/model/decisions.js';

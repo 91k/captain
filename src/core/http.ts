@@ -29,7 +29,7 @@ import { z } from 'zod';
 import { config } from './config.js';
 import { noopProgress, type Service, type ServiceEnv, type VerifyOutcome } from './contract.js';
 import { AppError, toAppError, type ErrorCode } from './errors.js';
-import { isHosted } from './model/liquid.js';
+import { keyName } from './model/decisions.js';
 import { computeStats, readRecords } from './stats.js';
 import { describeIssues, type TaskStore, type TaskView } from './tasks.js';
 
@@ -242,7 +242,7 @@ export function createApp(options: ApiOptions): Hono {
         ok: true,
         services: options.services.map((service) => service.id),
         queue: options.store.queueDepth(),
-        model: { configured: Boolean(process.env.LIQUID_API_KEY) || !isHosted() }
+        model: { configured: ((name) => !name || Boolean(process.env[name]))(keyName()) }
       },
       200
     )

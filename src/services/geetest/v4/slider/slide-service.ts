@@ -8,7 +8,7 @@
 // Limits:
 //   - the image is a base64 PNG or JPEG, as a data URL or bare base64;
 //     anything else is an invalid_request
-//   - a model failure propagates as the AppError core/model/liquid.ts threw
+//   - a model failure propagates as the AppError core/model/decisions.ts threw
 //   - "no target" is a fail, not an error: the challenge was attempted and
 //     did not solve
 

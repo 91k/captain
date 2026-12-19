@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boxesDecisions, categoryFromTarget, tileOverlaps } from './tiles.js';
-import type { Box } from '../../../core/model/liquid.js';
+import type { Box } from '../../../core/model/decisions.js';
 
 const box = (top: number, bottom: number, left: number, right: number): Box => ({
   top,

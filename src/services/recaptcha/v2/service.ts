@@ -139,7 +139,7 @@ export const recaptchaService: Service<RecaptchaInput> & {
     env.progress.phase('solving');
     const handlesBefore = process.getActiveResourcesInfo();
 
-    const method = input.method ?? env.config.liquidMethod;
+    const method = input.method ?? env.config.modelMethod;
     const detail: Record<string, unknown> = {
       domain: input.domain,
       siteKey: input.siteKey,

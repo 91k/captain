@@ -10,7 +10,7 @@
 //   - the caption is clipped, not wrapped
 
 import sharp from 'sharp';
-import type { Box } from '../../../core/model/liquid.js';
+import type { Box } from '../../../core/model/decisions.js';
 import type { TileDecision } from './tiles.js';
 
 export interface OverlayOptions {

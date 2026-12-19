@@ -1,19 +1,32 @@
-// Liquid decision-model client: the hosted API, or an open-weights d1 served
-// with the same protocol by model/server.py (set MORIOH_LIQUID_BASE_URL).
+// Decision-model client. One call = one POST carrying the images and a map of
+// named questions; a decision model answers each question in one forward pass
+// (a probability for `noul`, a box for `boxes`) and generates no tokens.
 //
-// One HTTP call = one POST to /decisions/v1/systemone carrying the images and a
-// map of named questions. A `noul` question answers with a probability of yes;
-// no tokens are generated, so there are no output tokens to count.
+// Two wire formats, picked by MORIOH_MODEL_URL's host:
+//   - OpenRouter's Decisions API v1 (POST /api/v1/decisions): the default, the
+//     multi-vendor standard. openrouter.ai, and any other host, such as
+//     model/server.py for local open weights.
+//   - Liquid's own API (POST /decisions/v1/systemone) for api.liquid.ai,
+//     where the d1 benchmarks ran.
 //
-// The API key is read from the environment at call time only. It is never
-// written to a file, a log line, a JSONL record or an error message.
+// The API key is read from the environment at call time only (OPENROUTER_API_KEY
+// or LIQUID_API_KEY by host; none for other hosts). It is never written to a
+// file, a log line, a JSONL record or an error message.
 //
 // Limits:
 //   - every failure is an AppError (see core/errors.ts); the retryable flag
 //     is the whole retry policy, so a deterministic fault fails on the first
 //     attempt
-//   - the model id is a literal, never an alias such as d1:latest
+//   - the model id is pinned, never an alias such as ~vendor/model-latest
+//   - Decisions v1 has one `box` per question, served by few providers, so a
+//     `boxes` question gets at most one box there; Liquid's API returns many
+//   - on Decisions v1 an image under MIN_SIDE px on its short side is scaled
+//     up first: Jev 1.14 rejects 256 px and accepts 290 px (2026-12-18), and
+//     reCAPTCHA tiles are about 100 px. Boxes are fractions, so they hold.
+//   - a refused question (Decisions v1 {"type":"refusal"}) is left out of
+//     the answers, so callers see it as unanswered
 
+import sharp from 'sharp';
 import { config } from '../config.js';
 import { AppError } from '../errors.js';
 import { usageFrom, type Usage } from '../usage.js';
@@ -61,14 +74,14 @@ export interface BoxesAnswer {
 
 export type Answer = NoulAnswer | BoxesAnswer;
 
-export interface LiquidCallResult {
+export interface DecideResult {
   answers: Record<string, Answer>;
   usage: Usage;
   latencyMs: number;
   attempts: number;
 }
 
-export interface LiquidCallOptions {
+export interface DecideOptions {
   images: string[]; // data URLs
   questions: Record<string, Question>;
   state?: unknown; // defaults to null, as in the smoke test
@@ -77,21 +90,35 @@ export interface LiquidCallOptions {
 }
 
 const BODY_LIMIT = 600;
+const MIN_SIDE = 300;
 const USER_AGENT = 'morioh/0.1 (research)';
 
-// True when the base URL is Liquid's own API, which needs a key; a local
-// server does not.
-export function isHosted(): boolean {
-  return /(^|\.)liquid\.ai$/.test(new URL(config.liquidBaseUrl).hostname);
+function host(): string {
+  return new URL(config.modelUrl).hostname;
+}
+
+// Liquid's own API speaks its native format; every other host speaks
+// Decisions v1.
+export function isLiquidApi(): boolean {
+  return /(^|\.)liquid\.ai$/.test(host());
+}
+
+// The env var holding the key for the configured host; undefined when the
+// host needs none (a local server).
+export function keyName(): string | undefined {
+  if (isLiquidApi()) return 'LIQUID_API_KEY';
+  if (/(^|\.)openrouter\.ai$/.test(host())) return 'OPENROUTER_API_KEY';
+  return undefined;
 }
 
 // Reads the key at call time; a missing key is a call-time error, never an
-// import-time one. Empty for a local server.
+// import-time one. Empty for a host that needs none.
 export function apiKey(): string {
-  const key = process.env.LIQUID_API_KEY;
+  const name = keyName();
+  if (!name) return '';
+  const key = process.env[name];
   if (!key || key.trim() === '') {
-    if (!isHosted()) return '';
-    throw new AppError('internal', 'LIQUID_API_KEY is not set; export it before calling the Liquid API');
+    throw new AppError('internal', name + ' is not set; export it before calling ' + host());
   }
   return key.trim();
 }
@@ -101,9 +128,11 @@ export function apiKey(): string {
 // reached us by another route (a stub echoing the header, a pasted log line).
 function redact(text: string): string {
   let out = text;
-  const key = process.env.LIQUID_API_KEY;
-  if (key && key.length >= 8) out = out.split(key).join('[redacted]');
-  out = out.replace(/liquid_[A-Za-z0-9_-]{8,}/g, '[redacted]');
+  for (const name of ['LIQUID_API_KEY', 'OPENROUTER_API_KEY']) {
+    const key = process.env[name];
+    if (key && key.length >= 8) out = out.split(key).join('[redacted]');
+  }
+  out = out.replace(/(liquid_|sk-or-)[A-Za-z0-9_-]{8,}/g, '[redacted]');
   out = out.replace(/Bearer\s+[A-Za-z0-9._~+/=-]{4,}/gi, 'Bearer [redacted]');
   return out;
 }
@@ -151,6 +180,25 @@ export function parseAnswer(raw: unknown): Answer {
   const obj = raw as Record<string, unknown>;
   const noul = num(obj.noul);
   if (noul !== undefined) return { type: 'noul', noul };
+  // Decisions v1: one box, fractions of the image, top-left origin.
+  if (obj.box !== null && typeof obj.box === 'object') {
+    const rect = obj.box as Record<string, unknown>;
+    const confidence = num(obj.confidence) ?? 1;
+    return {
+      type: 'boxes',
+      boxes: [{
+        top: num(rect.top) ?? 0,
+        bottom: num(rect.bottom) ?? 0,
+        left: num(rect.left) ?? 0,
+        right: num(rect.right) ?? 0,
+        found: confidence,
+        confidence
+      }],
+      count: 1,
+      at_least: false,
+      presence: [confidence]
+    };
+  }
   if (Array.isArray(obj.boxes)) {
     const boxesOut: Box[] = obj.boxes.map((entry) => {
       const b = (entry ?? {}) as Record<string, unknown>;
@@ -181,8 +229,9 @@ export function parseAnswer(raw: unknown): Answer {
 export function parseUsage(raw: unknown): Usage {
   const obj = (raw ?? {}) as Record<string, unknown>;
   // One request reached the API; a decision model generates no output tokens.
-  // A local server bills nothing; the d1.2 price estimate is for the API only.
-  return usageFrom(1, num(obj.input_tokens) ?? 0, num(obj.cost) ?? (isHosted() ? undefined : 0));
+  // OpenRouter reports its cost; Liquid's API does not, so its cost is the
+  // d1.2 price estimate; a keyless (local) server bills nothing.
+  return usageFrom(1, num(obj.input_tokens) ?? 0, num(obj.cost) ?? (keyName() ? undefined : 0));
 }
 
 // Probability of yes for a noul answer; undefined when the key is absent.
@@ -206,13 +255,48 @@ async function backoff(attempt: number): Promise<void> {
 }
 
 export function endpoint(): string {
-  return config.liquidBaseUrl.replace(/\/+$/, '') + '/decisions/v1/systemone';
+  const base = config.modelUrl.replace(/\/+$/, '');
+  return base + (isLiquidApi() ? '/decisions/v1/systemone' : '/api/v1/decisions');
+}
+
+// The request body in the host's format. Decisions v1 puts the images in a
+// state array as image_url parts (the one placement every provider reads),
+// with the caller's state after them as a string.
+export function requestBody(options: DecideOptions): Record<string, unknown> {
+  if (isLiquidApi()) {
+    return { model: config.modelId, state: options.state ?? null, images: options.images, questions: options.questions };
+  }
+  const state: unknown[] = options.images.map((url) => ({ type: 'image_url', image_url: { url } }));
+  if (options.state !== undefined && options.state !== null) {
+    state.push(typeof options.state === 'string' ? options.state : JSON.stringify(options.state));
+  }
+  const questions: Record<string, unknown> = {};
+  for (const [name, q] of Object.entries(options.questions)) {
+    questions[name] = q.type === 'boxes' ? { type: 'box', instructions: q.instructions } : q;
+  }
+  return { model: config.modelId, state: state.length > 0 ? state : '', questions };
+}
+
+// Scales an image data URL up so its short side is at least MIN_SIDE.
+export async function atLeastMinSide(url: string): Promise<string> {
+  const comma = url.indexOf(',');
+  const input = Buffer.from(url.slice(comma + 1), 'base64');
+  const { width = 0, height = 0 } = await sharp(input).metadata();
+  const short = Math.min(width, height);
+  if (short === 0 || short >= MIN_SIDE) return url;
+  const scale = MIN_SIDE / short;
+  const out = await sharp(input)
+    .resize(Math.round(width * scale), Math.round(height * scale))
+    .png()
+    .toBuffer();
+  return toDataUrl(out, 'image/png');
 }
 
 // One request/response round against the API, with the abort timeout applied.
-async function once(options: LiquidCallOptions, key: string): Promise<LiquidCallResult> {
+async function once(options: DecideOptions, key: string): Promise<DecideResult> {
+  if (!isLiquidApi()) options = { ...options, images: await Promise.all(options.images.map(atLeastMinSide)) };
   const controller = new AbortController();
-  const timeoutMs = options.timeoutMs ?? config.liquidTimeoutMs;
+  const timeoutMs = options.timeoutMs ?? config.modelTimeoutMs;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const started = Date.now();
   try {
@@ -223,12 +307,7 @@ async function once(options: LiquidCallOptions, key: string): Promise<LiquidCall
         'content-type': 'application/json',
         'user-agent': USER_AGENT
       },
-      body: JSON.stringify({
-        model: config.liquidModel,
-        state: options.state ?? null,
-        images: options.images,
-        questions: options.questions
-      }),
+      body: JSON.stringify(requestBody(options)),
       signal: controller.signal
     });
     if (!response.ok) {
@@ -236,14 +315,17 @@ async function once(options: LiquidCallOptions, key: string): Promise<LiquidCall
       const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
       throw new AppError(
         'model_unavailable',
-        'liquid api ' + response.status + (body ? ': ' + body : ''),
+        'model api ' + response.status + (body ? ': ' + body : ''),
         { retryable }
       );
     }
     const payload = (await response.json()) as Record<string, unknown>;
     const rawAnswers = (payload.answers ?? {}) as Record<string, unknown>;
     const answers: Record<string, Answer> = {};
-    for (const [name, raw] of Object.entries(rawAnswers)) answers[name] = parseAnswer(raw);
+    for (const [name, raw] of Object.entries(rawAnswers)) {
+      if ((raw as { type?: unknown } | null)?.type === 'refusal') continue;
+      answers[name] = parseAnswer(raw);
+    }
     return {
       answers,
       usage: parseUsage(payload.usage),
@@ -254,27 +336,28 @@ async function once(options: LiquidCallOptions, key: string): Promise<LiquidCall
     if (err instanceof AppError) throw err;
     const aborted = controller.signal.aborted;
     const message = aborted
-      ? 'liquid api request timed out after ' + timeoutMs + ' ms'
-      : 'liquid api request failed: ' + redact(err instanceof Error ? err.message : String(err));
+      ? 'model api request timed out after ' + timeoutMs + ' ms'
+      : 'model api request failed: ' + redact(err instanceof Error ? err.message : String(err));
     throw new AppError('model_unavailable', message, { retryable: true, cause: err });
   } finally {
     clearTimeout(timer);
   }
 }
 
-// The model's id is a literal, never an alias such as d1:latest.
+// The model's id is pinned: liquid/d1.2, typesafe/jev-1.14, d1.3-ultra, d1-2B.
+// Aliases (~vendor/x, *-latest) would change the model under a benchmark.
 function assertModel(): void {
-  // d1.2, d1.3-ultra (hosted); d1-2B, d1-Omni-2B (open weights)
-  if (!/^d1(\.\d+(-[a-z]+)?|-[A-Za-z0-9-]+)$/.test(config.liquidModel)) {
-    throw new AppError('internal', 'liquid model must be a pinned id like d1.2 or d1-2B, got ' + config.liquidModel);
+  const id = config.modelId;
+  if (!/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._:-]+)?$/.test(id) || /latest/i.test(id)) {
+    throw new AppError('internal', 'the model must be a pinned id like liquid/d1.2 or d1-2B, got ' + id);
   }
 }
 
 // POST one request, retrying 408 / 429 / 5xx and network failures.
-export async function liquidCall(options: LiquidCallOptions): Promise<LiquidCallResult> {
+export async function decide(options: DecideOptions): Promise<DecideResult> {
   assertModel();
   const key = apiKey();
-  const maxAttempts = Math.max(1, options.attempts ?? config.liquidRetryAttempts);
+  const maxAttempts = Math.max(1, options.attempts ?? config.modelRetryAttempts);
   const started = Date.now();
   let lastError: AppError | undefined;
 
@@ -285,7 +368,7 @@ export async function liquidCall(options: LiquidCallOptions): Promise<LiquidCall
       result.latencyMs = Date.now() - started;
       return result;
     } catch (err) {
-      const error = err instanceof AppError ? err : new AppError('internal', 'liquid api call failed', { cause: err });
+      const error = err instanceof AppError ? err : new AppError('internal', 'model api call failed', { cause: err });
       lastError = error;
       // Only transient transport faults and retryable HTTP statuses are
       // retried; the AppError carries that decision in its retryable flag.
@@ -296,5 +379,5 @@ export async function liquidCall(options: LiquidCallOptions): Promise<LiquidCall
       throw error;
     }
   }
-  throw lastError ?? new AppError('internal', 'liquid api call failed');
+  throw lastError ?? new AppError('internal', 'model api call failed');
 }

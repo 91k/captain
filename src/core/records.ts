@@ -7,7 +7,7 @@
 // replay one.
 //
 // Limits:
-//   - redaction is best effort over strings: it masks the Liquid key from the
+//   - redaction is best effort over strings: it masks the model API keys from the
 //     environment, proxy credentials and bearer headers. A secret placed in a
 //     field name, or in a structure the walker does not reach, defeats it.
 
@@ -43,8 +43,10 @@ export function pageLabel(url: string | null | undefined): string | null {
 
 export function redactSecrets(text: string): string {
   let out = text;
-  const key = process.env.LIQUID_API_KEY;
-  if (key && key.length >= 8) out = out.split(key).join('[redacted-key]');
+  for (const name of ['LIQUID_API_KEY', 'OPENROUTER_API_KEY']) {
+    const key = process.env[name];
+    if (key && key.length >= 8) out = out.split(key).join('[redacted-key]');
+  }
   out = out.replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/@\s]+:[^/@\s]+@/gi, '$1[redacted]@');
   out = out.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/g, 'Bearer [redacted]');
   return out;

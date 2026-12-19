@@ -28,11 +28,15 @@ services:
       # The HTTP API.
       - "127.0.0.1:8787:8787"
     environment:
-      # Open weights instead: MORIOH_LIQUID_BASE_URL=http://host.docker.internal:8765
-      # MORIOH_LIQUID_MODEL=d1-2B, with model/server.py running on the host.
-      MORIOH_LIQUID_BASE_URL: ${MORIOH_LIQUID_BASE_URL:-https://api.liquid.ai}
-      MORIOH_LIQUID_MODEL: ${MORIOH_LIQUID_MODEL:-d1.3-ultra}
+      # The decision model. https://openrouter.ai speaks the Decisions API v1
+      # (MORIOH_MODEL=liquid/d1.2, typesafe/jev-1.14, ...; OPENROUTER_API_KEY);
+      # https://api.liquid.ai is Liquid's own API (d1.3-ultra; LIQUID_API_KEY);
+      # http://host.docker.internal:8765 is model/server.py on the host (d1-2B).
+      MORIOH_MODEL_URL: ${MORIOH_MODEL_URL:-https://api.liquid.ai}
+      MORIOH_MODEL: ${MORIOH_MODEL:-d1.3-ultra}
       LIQUID_API_KEY: ${LIQUID_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      MORIOH_MODEL_TIMEOUT_MS: ${MORIOH_MODEL_TIMEOUT_MS:-5000}
       MORIOH_API_HOST: 0.0.0.0
       MORIOH_API_TOKEN: ${MORIOH_API_TOKEN:-}
       MORIOH_BROWSER_CONCURRENCY: ${MORIOH_BROWSER_CONCURRENCY:-10}

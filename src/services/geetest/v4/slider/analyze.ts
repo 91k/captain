@@ -31,10 +31,11 @@
 import sharp from 'sharp';
 import {
   boxes as boxesQuestion,
-  liquidCall,
+  decide,
   toDataUrl,
   type Box
-} from '../../../../core/model/liquid.js';
+} from '../../../../core/model/decisions.js';
+import { AppError } from '../../../../core/errors.js';
 import { emptyUsage, usageFrom, type Usage } from '../../../../core/usage.js';
 import { verifySlide, type SlideVerification } from './texture.js';
 
@@ -657,24 +658,35 @@ function iou(a: Uint8Array, b: Uint8Array): number {
 // --- locating --------------------------------------------------------------
 
 /**
- * One boxes question, one call. The key is read by liquidCall at call time
+ * One boxes question, one call. The key is read by decide at call time
  * and never appears in the returned value.
  */
 export async function locateShapes(image: Buffer, options: LocateOptions = {}): Promise<LocateResult> {
   const instructions = options.instructions ?? DEFAULT_INSTRUCTIONS;
   const max = options.max ?? DEFAULT_MAX_BOXES;
-  const result = await liquidCall({
-    images: [toDataUrl(image)],
-    questions: { shapes: boxesQuestion(instructions, max) },
-    timeoutMs: options.timeoutMs,
-    attempts: options.attempts
-  });
+  let result;
+  try {
+    result = await decide({
+      images: [toDataUrl(image)],
+      questions: { shapes: boxesQuestion(instructions, max) },
+      timeoutMs: options.timeoutMs,
+      attempts: options.attempts
+    });
+  } catch (err) {
+    // Most Decisions v1 providers reject box questions with a 400. The
+    // outline scan then decides alone (40/40 offline without a model).
+    if (err instanceof AppError && /^model api 400\b/.test(err.message)) {
+      return { boxes: [], usage: null, latencyMs: null, instructions, max, source: 'model' };
+    }
+    throw err;
+  }
+  // A refusal (nothing found) leaves the key out: no boxes, the scan decides.
   const answer = result.answers['shapes'];
-  if (!answer || answer.type !== 'boxes') {
+  if (answer && answer.type !== 'boxes') {
     throw new Error('the model did not answer the boxes question');
   }
   return {
-    boxes: answer.boxes,
+    boxes: answer?.boxes ?? [],
     usage: result.usage,
     latencyMs: result.latencyMs,
     instructions,

@@ -43,24 +43,25 @@ export const config = {
   outDir: process.env.MORIOH_OUT_DIR ?? './out',
   headless: bool('MORIOH_HEADLESS', false),
   viewport: { width: num('MORIOH_VIEWPORT_W', 1280), height: num('MORIOH_VIEWPORT_H', 800) },
-  // Decision model: Liquid's API, or model/server.py for open weights (e.g.
-  // http://host.docker.internal:8765 with MORIOH_LIQUID_MODEL=d1-2B).
-  liquidBaseUrl: process.env.MORIOH_LIQUID_BASE_URL ?? 'https://api.liquid.ai',
+  // Decision model: https://openrouter.ai (Decisions API v1, model ids like
+  // liquid/d1.2), https://api.liquid.ai (Liquid's own API, d1.3-ultra), or
+  // model/server.py for open weights (http://127.0.0.1:8765, MORIOH_MODEL=d1-2B).
+  modelUrl: process.env.MORIOH_MODEL_URL ?? 'https://api.liquid.ai',
   // Pinned: the model id is a literal, never an alias like d1:latest.
-  liquidModel: process.env.MORIOH_LIQUID_MODEL ?? 'd1.2',
+  modelId: process.env.MORIOH_MODEL ?? 'd1.2',
   // Per attempt. A healthy call answers in 0.3-3 s; a sick one hangs to a 504
   // at ~21 s or a 500 at ~10 s (measured 2026-12-10), so a short cut-off plus
   // the retry beats waiting: worst call 35 s -> 6 s, mean 6.2 s -> 1.5 s.
-  liquidTimeoutMs: num('MORIOH_LIQUID_TIMEOUT_MS', 5_000),
+  modelTimeoutMs: num('MORIOH_MODEL_TIMEOUT_MS', 5_000),
   // Total attempts per call (1 attempt + 2 retries).
-  liquidRetryAttempts: num('MORIOH_LIQUID_RETRY_ATTEMPTS', 3),
-  liquidBandLow: num('MORIOH_LIQUID_BAND_LOW', 0.35),
-  liquidBandHigh: num('MORIOH_LIQUID_BAND_HIGH', 0.65),
+  modelRetryAttempts: num('MORIOH_MODEL_RETRY_ATTEMPTS', 3),
+  modelBandLow: num('MORIOH_MODEL_BAND_LOW', 0.35),
+  modelBandHigh: num('MORIOH_MODEL_BAND_HIGH', 0.65),
   // Reload instead of clicking when any tile is still inside the band after the re-ask.
   reloadUncertain: bool('MORIOH_RELOAD_UNCERTAIN', true),
   // Reload a 4x4 multicaptcha instead of answering it (0/6 accepted, 2026-12-09).
   reloadMulticaptcha: bool('MORIOH_RELOAD_MULTICAPTCHA', true),
-  liquidMethod: (process.env.MORIOH_METHOD ?? 'positional') as SolverMethod,
+  modelMethod: (process.env.MORIOH_METHOD ?? 'positional') as SolverMethod,
   // The method used for a 4x4 "squares" round when the caller names none. The
   // variant asks for every square holding part of an object, which is what a
   // region plus overlap answers and what sixteen per-tile questions cannot:
@@ -68,7 +69,7 @@ export const config = {
   method4x4: (process.env.MORIOH_METHOD_4X4 ?? 'boxes') as SolverMethod,
   // Band re-asks of one grid, in flight at once. A 4x4 can put most of its
   // tiles in the band; at 16 they all go in one batch instead of several.
-  liquidPerTileConcurrency: num('MORIOH_PER_TILE_CONCURRENCY', 16),
+  modelPerTileConcurrency: num('MORIOH_PER_TILE_CONCURRENCY', 16),
   // Where the self-signed certificate for the target host is written.
   widgetCertDir: process.env.MORIOH_WIDGET_CERT_DIR ?? './out/certs',
   // A real page to solve on, instead of the morioh widget page served under the

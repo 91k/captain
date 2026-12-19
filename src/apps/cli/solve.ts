@@ -65,7 +65,7 @@ function usage(): string {
     '',
     '  --host        target hostname the widget page is served under',
     '  --sitekey     reCAPTCHA site key of the widget',
-    '  --method      solver method (default ' + config.liquidMethod + ')',
+    '  --method      solver method (default ' + config.modelMethod + ')',
     '  --out         JSONL file for the run record (default ' + config.solveOutDir + '/runs.jsonl)',
     '  --screenshots directory for the per-round grid crops',
     '  --token-out   file to write the response token to (nothing else writes it)',
@@ -87,7 +87,7 @@ function parseArgs(argv: string[]): Options {
   const opts: Options = {
     host: '',
     siteKey: '',
-    method: config.liquidMethod,
+    method: config.modelMethod,
     out: path.join(config.solveOutDir, 'runs.jsonl'),
     screenshots: null,
     tokenOut: null,

@@ -18,14 +18,14 @@ import sharp from 'sharp';
 import { config, type GridSize, type SolverMethod } from '../../../core/config.js';
 import {
   boxes as boxesQuestion,
-  liquidCall,
+  decide,
   noul,
   noulOf,
   toDataUrl,
   type Box,
   type Criteria,
   type Question
-} from '../../../core/model/liquid.js';
+} from '../../../core/model/decisions.js';
 import { addUsage, emptyUsage, type Usage } from '../../../core/usage.js';
 
 export type { GridSize, SolverMethod };
@@ -70,7 +70,7 @@ export interface SolveOptions {
   method: SolverMethod;
   criteria?: Criteria;
   fallback?: boolean; // default true
-  concurrency?: number; // default config.liquidPerTileConcurrency
+  concurrency?: number; // default config.modelPerTileConcurrency
   // boxes only: the share of a tile a region must cover, and how far a region
   // is grown first as a share of a tile. Defaults config.minOverlap and
   // config.boxPad.
@@ -254,7 +254,7 @@ async function runPositional(
     keys.push(key);
     questions[key] = noul(positionalInstructions(row, col, grid, category), ctx.criteria);
   }
-  const result = await liquidCall({
+  const result = await decide({
     images: [toDataUrl(image)],
     questions,
     attempts: ctx.attempts,
@@ -280,7 +280,7 @@ async function runPerTile(
   let usage: Usage = emptyUsage();
   let requests = 0;
   const probabilities = await mapLimit(tiles, concurrency, async (tile) => {
-    const result = await liquidCall({
+    const result = await decide({
       images: [toDataUrl(tile)],
       questions: { hit: noul(perTileInstructions(category), criteria) },
       attempts: ctx.attempts,
@@ -325,7 +325,7 @@ async function runEnsemble(
 
   for (let start = 0; start < entries.length; start += chunkSize) {
     const slice = entries.slice(start, start + chunkSize);
-    const result = await liquidCall({
+    const result = await decide({
       images: [toDataUrl(image)],
       questions: Object.fromEntries(slice),
       attempts: ctx.attempts,
@@ -405,7 +405,7 @@ export function boxesDecisions(overlaps: number[], grid: GridSize, minOverlap: n
 // asks for the full extent, because a region drawn around the core of an
 // object is what costs the edge tiles.
 async function runBoxes(image: Buffer, grid: GridSize, category: string, ctx: CallContext): Promise<MethodOutcome> {
-  const result = await liquidCall({
+  const result = await decide({
     images: [toDataUrl(image)],
     questions: {
       boxes: boxesQuestion('The full extent of every ' + category + ' in this image, from edge to edge.', 8)
@@ -433,7 +433,7 @@ export async function solveTiles(options: SolveOptions): Promise<TileSolveResult
   const count = n * n;
   const category = categoryFromTarget(options.target);
   const fallbackEnabled = options.fallback !== false;
-  const concurrency = options.concurrency ?? config.liquidPerTileConcurrency;
+  const concurrency = options.concurrency ?? config.modelPerTileConcurrency;
   const ctx: CallContext = {
     criteria: options.criteria,
     attempts: options.attempts,
@@ -472,14 +472,14 @@ export async function solveTiles(options: SolveOptions): Promise<TileSolveResult
       boxes: outcome.boxes,
       usage: outcome.usage,
       latencyMs: Date.now() - started,
-      band: { low: config.liquidBandLow, high: config.liquidBandHigh, inBand: [], reasked: [] },
+      band: { low: config.modelBandLow, high: config.modelBandHigh, inBand: [], reasked: [] },
       requests: outcome.requests,
       chunks: outcome.chunks
     };
   }
 
-  const low = config.liquidBandLow;
-  const high = config.liquidBandHigh;
+  const low = config.modelBandLow;
+  const high = config.modelBandHigh;
   const inBand: number[] = [];
   const reasked: number[] = [];
   const decisionsByTile = new Map<number, TileDecision>();
@@ -508,7 +508,7 @@ export async function solveTiles(options: SolveOptions): Promise<TileSolveResult
     const crops = await tiles();
     const criteria = options.criteria ?? defaultCriteria(category);
     const results = await mapLimit(toReask, concurrency, async (tile) => {
-      const result = await liquidCall({
+      const result = await decide({
         images: [toDataUrl(crops[tile])],
         questions: { hit: noul(perTileInstructions(category), criteria) },
         attempts: options.attempts,
@@ -581,7 +581,7 @@ export interface TileImageResult {
 export async function solveTileImage(options: TileImageOptions): Promise<TileImageResult> {
   const category = categoryFromTarget(options.target);
   const criteria = options.criteria ?? defaultCriteria(category);
-  const result = await liquidCall({
+  const result = await decide({
     images: [toDataUrl(options.image)],
     questions: { hit: noul(perTileInstructions(category), criteria) },
     attempts: options.attempts,

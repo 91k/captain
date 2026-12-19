@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import type { Box } from '../../../../core/model/liquid.js';
+import type { Box } from '../../../../core/model/decisions.js';
 import { analyseShapes } from './analyze.js';
 import { parseLoad, parseVerify } from './page.js';
 

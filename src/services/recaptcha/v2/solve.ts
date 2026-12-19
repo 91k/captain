@@ -36,6 +36,7 @@ import { config, type GridSize, type SolverMethod } from '../../../core/config.j
 import type { Progress } from '../../../core/contract.js';
 import { humanClickBox, randomDelay } from '../../../core/humanize.js';
 import { addUsage, emptyUsage, type Usage } from '../../../core/usage.js';
+import { isLiquidApi } from '../../../core/model/decisions.js';
 import {
   bframe,
   buttonKind,
@@ -436,7 +437,7 @@ async function runGridPass(params: {
   }
 
   const uncertain = config.reloadUncertain
-    ? uncertainTiles(solved.decisions, config.liquidBandLow, config.liquidBandHigh)
+    ? uncertainTiles(solved.decisions, config.modelBandLow, config.modelBandHigh)
     : [];
   // Nothing is clicked on an uncertain grid; the caller reloads.
   const toClick = uncertain.length > 0 ? [] : solved.decisions;
@@ -630,7 +631,10 @@ export async function solveChallenge(options: SolveOptions): Promise<SolveResult
       // A 4x4 "squares" round asks for every square holding part of an object,
       // which is a region question. Without an explicit method the round picks
       // the variant's default: config.method4x4, boxes by default.
-      const roundMethod = options.method ?? (grid === '4x4' ? config.method4x4 : config.liquidMethod);
+      // Decisions v1 answers one box per question, so boxes falls back to
+      // positional there.
+      const default4x4 = config.method4x4 === 'boxes' && !isLiquidApi() ? 'positional' : config.method4x4;
+      const roundMethod = options.method ?? (grid === '4x4' ? default4x4 : config.modelMethod);
 
       const passes: RoundPass[] = [];
       const presses: PressRecord[] = [];
@@ -865,7 +869,7 @@ export async function solveChallenge(options: SolveOptions): Promise<SolveResult
             clicks: [],
             leftSelected: [],
             selectedAfterClicks: [],
-            band: { low: config.liquidBandLow, high: config.liquidBandHigh, inBand: [], reasked: [] },
+            band: { low: config.modelBandLow, high: config.modelBandHigh, inBand: [], reasked: [] },
             requests: answered.requests,
             usage: answered.usage,
             solveMs: answered.latencyMs,
