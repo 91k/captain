@@ -295,8 +295,30 @@ led by 0.15), and the model's holes break the tie below that. On reCAPTCHA the
 model decides every tile, so model size matters there; d1.3 and d1-2B have
 not been run on reCAPTCHA.
 
-The open model runs behind `model/server.py`, which speaks the hosted
-protocol, so the same client calls either (see the README). Getting it to run
+The open model runs behind `model/server.py`. It spoke Liquid's protocol for
+these runs; it now speaks OpenRouter's Decisions API v1, like the client (see
+the README). Rerun through v1, d1-2B again solved 40/40, the scan deciding
+alone on 32 and with the model's box on 8.
+
+**First model outside the d1 family** (2026-12-18, through OpenRouter's
+Decisions API v1, same 40 challenges): `typesafe/jev-1.14` solved 40/40,
+returned a box on all 40 (agreeing with the scan on 14), median 0.75 s per
+call, $4.1e-5 per call, $0.0016 in total. Most other providers on the
+Decisions API do not serve `box`; the slider then decides by the scan alone,
+which also solves these 40.
+
+**reCAPTCHA with Jev** (2026-12-18, host, one IP, one solve at a time, no
+proxy): **9/10 verified**, median 12.6 s per verified run, $1.8e-3 in total
+($2.0e-4 per verified token), rounds 1-5; the miss was `grid_stalled`. Two
+fixes came first. Jev rejects images under about 290 px on the short side
+(256 px fails, 290 px passes), so the client now scales every image to at
+least 300 px for Decisions v1 hosts; before that, 4 of 10 runs died on
+"Invalid image dimensions" and the dynamic grids stalled. And Decisions v1
+answers one box per question, so 4x4 grids use `positional` there instead of
+`boxes`. Then capmonster's API (`/api/verify-recaptcha`) began answering this
+IP with an anti-bot page instead of JSON after about 20 requests, although
+Google had issued the tokens; the batch above was checked in page mode (a
+browser on the demo page), which passed. Getting it to run
 needed `transformers` 5.19: 5.27 breaks the model's own code.
 
 ## Latency breakdown of one solve (container, 2026-12-11)
@@ -334,3 +356,105 @@ needed `transformers` 5.19: 5.27 breaks the model's own code.
 Not included: residential proxy bandwidth, which is billed separately and is
 likely the larger cost per solve, and the machine running the browsers. In
 Docker, the container used about 160 MiB at idle.
+
+### 12. Decision models on OpenRouter, reCAPTCHA (2026-12-19)
+
+25 reCAPTCHA solves per model in Docker, 10 at a time, each task on its own US
+residential proxy port, every token checked on capmonster's demo page (page
+mode: capmonster's API had started answering with an anti-bot page). All
+through OpenRouter's Decisions API v1.
+
+| Model | Verified | Median per verified run | Model cost per 1,000 verified | Failures |
+|---|---|---|---|---|
+| `cloudflare/clef-flash` | **24/25** | 23.7 s | $0.15 | 1 internal |
+| `respan/span-02` | **23/25** | 24.6 s | $0.12 | 1 stalled, 1 out of rounds |
+| `microsoft/microsoft-decision-1.1` | **22/25** | 25.8 s | $0.21 | 2 stalled, 1 out of rounds |
+| `perplexity/pplx-decider-v1.2` | **21/25** | 48.9 s | $0.089 | 4 out of rounds |
+| `perplexity/pplx-decider-flash-v1.2` | **20/25** | 24.5 s | $0.037 | 3 out of rounds, 1 stalled, 1 internal |
+| `google/gemini-decision-2` | **20/25** | 18.0 s | $1.19 | 5 out of rounds |
+| `baseten/joey-1` | **9/25** | 34.5 s | $0.37 | 15 out of rounds, 1 internal |
+
+The rest ran after the residential plan hit its traffic limit, on 10 static
+ISP proxies, each reused by 2 or 3 tasks:
+
+| Model | Verified | Median per verified run | Model cost per 1,000 verified | Failures |
+|---|---|---|---|---|
+| `liquid/d1.3` | **25/25** | 25.4 s | $0.044 | none |
+| `liquid/d1.3-ultra` | **25/25** | 29.3 s | $0.11 | none |
+| `typesafe/jev-1.14` | **24/25** | 27.7 s | $0.33 | 1 no grid |
+| `baseten/joey-1` | **12/25** | 35.5 s | $0.25 | 13 out of rounds |
+
+`baseten/joey-1` ran on both: 9/25 residential, 12/25 ISP. Too few runs to
+call the proxy type a factor.
+
+`openai/gpt-6-luna-decisions` could not run: OpenRouter refuses images for it
+("image moderation is not available on this endpoint"). No provider but
+TypeSafe answers `box` questions. The `liquid/d1.3` batch that ran into the traffic limit is not counted.
+
+**Three solver fixes came first**, found by running these models:
+
+1. A dynamic 3x3 grid with too few tiles selected is refused by the widget on
+   the page ("Please select all matching images."), with no request to the
+   server. The solver only took a server request as an answer, read the
+   silence as a frozen widget and ended the whole attempt (`grid_stalled`).
+   90% of the stalls in the first batch were this.
+2. A session Google kept serving 4x4 multi-image sequences to spent all 8
+   rounds reloading them, because sequences were always reloaded. Now at most
+   2 per attempt, then the sequence is answered.
+3. Any other unanswered press ("Please also check the new images.", or a
+   press dropped silently) also ended the attempt. Now an unanswered press
+   takes a fresh challenge, and only an ignored reload ends the attempt.
+
+Measured on `perplexity/pplx-decider-v1.2` across the fixes: 17/25, then
+20/25, then 21/25, the last with no stalls. The `d1.3-ultra` 48/50 and Jev
+9/10 above ran before these fixes.
+
+Most remaining failures are out of rounds: each image of a multi-image
+sequence counts as a full round, so a long sequence uses half the budget.
+
+### 13. Offline reCAPTCHA 3x3, every image model on OpenRouter (2026-12-19)
+
+Proxies kept running out, and the detection step only needs images, so this
+run has none. 100 3x3 grids from the ETH reCAPTCHAv2 validation split
+(CC-BY-4.0, `out/tmp/offline3x3.mjs build`, seeded), each through `solveTiles`
+(positional, band re-asks on). Exact ground truth per tile.
+
+| Model | Grids fully right | Precision | Recall | Median | $ / 1k grids |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `baseten/groundhog-1` | 84/100 | 98% | 97% | 1.2 s | $0.049 |
+| `google/gemini-decision-2` | 82/100 | 97% | 97% | 2.0 s | $0.173 |
+| `baseten/bison-1` | 81/100 | 97% | 97% | 0.8 s | $0.139 |
+| `heygen/heygen-decision-1` | 81/100 | 97% | 97% | 1.4 s | $2.105 |
+| `heygen/heygen-decision-1-turbo` | 79/100 | 96% | 97% | 1.3 s | $0.994 |
+| `liquid/d1.3-ultra` | 78/100 | 96% | 98% | 1.0 s | $0.024 |
+| `liquid/d1-ultra` | 78/100 | 96% | 97% | 0.9 s | $0.024 |
+| `microsoft/microsoft-decision-1.1` | 77/100 | 96% | 95% | 1.6 s | $0.034 |
+| `liquid/d1.3` | 76/100 | 97% | 95% | 1.2 s | $0.011 |
+| `typesafe/jev-1.16` | 75/100 | 96% | 96% | 0.6 s | $0.023 |
+| `google/gemini-decision-1` | 74/100 | 95% | 96% | 3.3 s | $0.270 |
+| `liquid/d1.2` | 72/100 | 96% | 94% | 0.9 s | $0.012 |
+| `perplexity/pplx-decider-v1.2` | 72/100 | 95% | 94% | 1.2 s | $0.013 |
+| `perplexity/guardian-1-decider` | 71/100 | 96% | 95% | 0.9 s | $0.011 |
+| `respan/span-02` | 70/100 | 96% | 93% | 0.8 s | $0.034 |
+| `nace-ai/drex-max-v2` | 69/100 | 96% | 93% | 1.5 s | $0.035 |
+| `baseten/mammoth-1` | 69/100 | 95% | 95% | 0.9 s | $0.095 |
+| `cloudflare/clef-2` | 68/100 | 97% | 92% | 1.1 s | $0.270 |
+| `baseten/elephant-1` | 67/100 | 95% | 93% | 1.0 s | $0.034 |
+| `cloudflare/clef` | 65/100 | 98% | 89% | 1.2 s | $0.264 |
+| `cloudflare/clef-flash` | 62/100 | 99% | 86% | 1.1 s | $0.044 |
+| `typesafe/jev-1.14` | 61/100 | 93% | 92% | 0.7 s | $0.046 |
+| `perplexity/pplx-decider-v1.3:free` | 60/100 | 91% | 92% | 0.9 s | free |
+| `typesafe/jev-1.13` | 58/100 | 92% | 92% | 1.0 s | $0.047 |
+| `perplexity/pplx-decider-flash-v1.2` | 57/100 | 92% | 93% | 1.2 s | $0.006 |
+| `morph/reflex` | 56/100 | 89% | 93% | 1.0 s | $0.056 |
+| `scaledown/classify-1` | 54/100 | 87% | 97% | 7.9 s | $0.191 |
+| `perplexity/pplx-decider-flash-v1.3:free` | 50/100 | 90% | 90% | 0.9 s | free |
+| `cloudflare/clef-omni` | 25/100 | 89% | 77% | 1.3 s | $0.195 |
+| `baseten/joey-1` | 6/100 | 55% | 87% | 1.7 s | $0.013 |
+
+Street-class and bridge tiles are kept out of street-target grids, and "Other"
+out of all of them: the dataset has one label per tile, and the first build
+scored cars on crosswalk tiles as mistakes (`liquid/d1.3` 66/100 there, 76/100
+after). `cloudflare/clairic` refuses every question type but extraction. Whole
+run cost $0.52.
+
