@@ -9,6 +9,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "install:service": "node scripts/install-service.mjs",
+    "release": "node scripts/release.mjs",
     "build": "tsc -p .",
     "typecheck": "tsc -p . --noEmit",
     "layers": "node scripts/check-layers.mjs",

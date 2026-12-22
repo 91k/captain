@@ -1,22 +1,11 @@
 ---
 title: GeeTest v4 slide
-description: Slide puzzles, live in a browser or from a single image.
+description: Task fields, method and limits for the geetest-v4-slider service.
 ---
 
-**Services:** `geetest-v4-slider`, `geetest-v4-slider-analysis` · **Model questions:** `box`, optional · **Verified:** 48/50 (d1.3-ultra)
+The `geetest-v4-slider` service opens the slide puzzle in a browser, finds the hole and drags the piece into it. To work from a saved image without a browser, use [slide analysis](/captchas/slide-analysis/).
 
-## Live: `geetest-v4-slider`
-
-Opens the GeeTest widget under the target's hostname, reads the background and the piece, finds where the piece fits, and drags it there like a person. The token is the widget's validate data.
-
-| Field | Required | |
-|---|:-:|---|
-| `captchaId` | ✓ | the 32-character GeeTest v4 id |
-| `domain` | ✓ | the site's hostname (or pass `url` instead) |
-| `riskType` | | default `slide` |
-| `maxAttempts` | | default 3, up to 10 |
-| `proxy`, `userAgent`, `pace` | | as for reCAPTCHA |
-| `verifyEndpoint` | | the site's own check, GeeTest-demo style GET |
+## Example
 
 ```json
 {
@@ -27,24 +16,31 @@ Opens the GeeTest widget under the target's hostname, reads the background and t
 }
 ```
 
-### How it finds the hole
+The token is a JSON string with `lot_number`, `captcha_output`, `pass_token` and `gen_time`. These are the values a site's backend sends to GeeTest.
 
-The piece's outline is sampled a few pixels inside and outside its edge, then slid along its row of the background. The hole is where the inside is darker than the outside all around the outline. When the best spot leads the next one clearly, that decides it. When two spots are close (a decoy hole on the same row, say), the model's `box` breaks the tie.
+## Fields
 
-Because the scan decides alone most of the time, the slider works with models that do not answer `box`. On 40 saved challenges it scored 40/40 with no model at all.
-
-## Offline: `geetest-v4-slider-analysis`
-
-One puzzle image in, a slide offset out, no browser. It needs a model that answers `box` (Liquid's API, Jev, or the local `d1-2B`).
-
-| Field | Required | |
+| Field | Required | Description |
 |---|:-:|---|
-| `image` | ✓ | base64 PNG or JPEG, as a data URL or bare |
-| `dpr` | | device pixel ratio of the screenshot |
-| `instructions` | | override the question sent to the model |
+| `captchaId` | Yes | The 32-character GeeTest v4 id |
+| `domain` | Yes | The site's hostname. You can pass `url` instead, and Captain uses its hostname. |
+| `verifyEndpoint` | | The site's own check. Captain calls it with `GET` and the token's values as query parameters, as GeeTest's demo does. |
+| `maxAttempts` | | Drags before giving up, from 1 to 10. Default 3. |
+| `riskType` | | The GeeTest risk type. Default `slide`. |
+| `proxy` | | An HTTP proxy for this task: `http://user:pass@host:port` |
+| `userAgent` | | Replaces the browser's user agent |
+| `pace` | | Scales mouse and wait delays, up to 4. Default 1. |
 
-The token is `dx=…,dy=…` in CSS pixels.
+## How the hole is found
 
-## Good to know
+1. Captain downloads the background and the piece that the widget loaded, so the piece's exact shape is known.
+2. It slides the piece's outline along its row. The hole is where the background is darker just inside the outline than just outside it.
+3. If one position stands out clearly, that decides it. If two are close, the model's box breaks the tie.
 
-- The solver downloads the background and piece a second time through the proxy. On a flaky proxy that download can fail (2 of 50 in the benchmark).
+The scan alone solved all 40 saved challenges, so this service also works with models that do not answer `box`. It still needs a model to be configured.
+
+## Limits
+
+- Only slide challenges are supported. Any other type fails with `no_grid`.
+- Captain downloads the images a second time, through the task's proxy. A failed download ends the task. This caused both failures in the 50-run benchmark.
+- GeeTest accepts a drag only within a few pixels. Drags that were 6 px off were rejected.

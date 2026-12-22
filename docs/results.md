@@ -1,15 +1,19 @@
-# Captain: path, models, costs and results
+# Lab log
 
-A summary of the project from the first model call (2026-12-06) to the GeeTest
-benchmarks in Docker and the open-weights model (2026-12-18). Every number
-comes from a run record (`out/solve/runs.jsonl`, `out/geetest-v4-slider/runs.jsonl`,
-`out/compare-*/`; not in the repo) or from the author's working notes, which
-keep the full conditions of each measurement. Times are UTC.
+Every measurement behind Captain, in the order it was made, from December 6 to
+19, 2026. For a summary, read the [benchmarks](https://captain.udp.re/project/benchmarks/)
+and [model results](https://captain.udp.re/models/) pages.
 
-**Target:** the public reCAPTCHA v2 demo at capmonster.cloud
-(site key `6LfAuT8rAAAAACJ5tdL0Tnl2rou_3Ypio5xKHXx0`). A run counts as
-**verified** only when capmonster's own endpoint
-(`POST /api/verify-recaptcha`) answered `{"success":true}` for its token.
+How to read it:
+
+- Each section describes the code as it was on that day. Later sections
+  replace earlier conclusions.
+- **Verified** means that the target's own server accepted the token.
+- Unless a section says otherwise, the reCAPTCHA target is the public demo at
+  capmonster.cloud (site key `6LfAuT8rAAAAACJ5tdL0Tnl2rou_3Ypio5xKHXx0`),
+  checked with `POST /api/verify-recaptcha`.
+- Times are UTC. The numbers come from run records and working notes that are
+  not in the repository.
 
 ## Headline
 
@@ -21,10 +25,10 @@ keep the full conditions of each measurement. Times are UTC.
 | Same batch in Docker | **10/10 verified**, mean about 37 s, worst 112 s |
 | Model cost per solve | $4e-5 to $1.6e-4 (mean about $8e-5 on the final setup) |
 | Model cost per 1,000 solves | about **$0.08–0.16** |
-| Total model spend, every recorded run | about **$0.023** over 280 runs |
+| Total model spend, before sections 12 and 13 | about **$0.023** over 280 runs |
 | Fine-tuning / labelled data | none |
 
-## Models
+## Models used in sections 1 to 11
 
 | Model | Where | Price | Used for |
 |---|---|---|---|
@@ -86,7 +90,7 @@ Other findings:
   confidence on 4x4 tiles (for example 0.43 → 0.65, 0.53 → 0.88).
 - **At most 8 images per request** (HTTP 422 above that).
 
-## The path
+## Experiments
 
 ### 1. Offline model work (2026-12-06, d1.2)
 
@@ -101,7 +105,7 @@ Other findings:
 - All three picked the right target. Slide distance within 1.5 px of a texture
   check on two of the three.
 - 636 tokens and $1.27e-5 per image, 1.4–2.6 s.
-- No live GeeTest target was ever run.
+- No live GeeTest target had been run at this point. Section 10 has the first.
 
 ### 3. First live tokens (2026-12-06, d1.2, host, Patchright Chromium)
 
@@ -292,13 +296,14 @@ accepted drags are the ground truth; same analyzer, only the model changes):
 With the outline scan, the model is a safety net on GeeTest: the scan decides
 alone when its peak leads the next one by 0.1 or more (the closest of the 40
 led by 0.15), and the model's holes break the tie below that. On reCAPTCHA the
-model decides every tile, so model size matters there; d1.3 and d1-2B have
-not been run on reCAPTCHA.
+model decides every tile, so model size matters there. d1.3 had not been run on
+reCAPTCHA yet (see section 12), and d1-2B still has not.
 
 The open model runs behind `model/server.py`. It spoke Liquid's protocol for
 these runs; it now speaks OpenRouter's Decisions API v1, like the client (see
 the README). Rerun through v1, d1-2B again solved 40/40, the scan deciding
-alone on 32 and with the model's box on 8.
+alone on 32 and with the model's box on 8. Getting it to run needed
+`transformers` 5.19: 5.27 breaks the model's own code.
 
 **First model outside the d1 family** (2026-12-18, through OpenRouter's
 Decisions API v1, same 40 challenges): `typesafe/jev-1.14` solved 40/40,
@@ -318,44 +323,7 @@ answers one box per question, so 4x4 grids use `positional` there instead of
 `boxes`. Then capmonster's API (`/api/verify-recaptcha`) began answering this
 IP with an anti-bot page instead of JSON after about 20 requests, although
 Google had issued the tokens; the batch above was checked in page mode (a
-browser on the demo page), which passed. Getting it to run
-needed `transformers` 5.19: 5.27 breaks the model's own code.
-
-## Latency breakdown of one solve (container, 2026-12-11)
-
-| Step | Time |
-|---|---|
-| Open the browser tab and widget page | about 6 s |
-| Page loaded → checkbox clicked | about 5 s (includes human-like mouse movement) |
-| Checkbox clicked → challenge popup visible | 0.7–1.8 s |
-| Popup visible → first tile clicked | 0.4–2.9 s (model call about 1.5 s plus mouse movement) |
-| Verify pressed → token | about 0.7 s |
-
-## What these numbers do not show
-
-- **Accuracy:** there are no ground-truth labels. The operator watched the runs
-  and judged the model's picks correct; that is an observation, not a
-  measurement. Rejections (including 0/26 first submits) are attributed to
-  Google's judgement of the session, not to wrong answers.
-- **One target only.** The capmonster demo may be more lenient than a
-  production site.
-- **Small samples.** Batches of 10 are not a pass rate with a margin of error.
-- **The checkbox-to-first-action pause** observed on screen is not fully
-  explained yet. In a timed run the popup-to-first-click gap was 0.4–2.9 s,
-  so the longer pause seen while watching is likely before the popup (page load
-  and the mouse path to the checkbox). The investigation was paused.
-
-## Cost summary
-
-| Setup | Tokens per solve | Cost per solve | Per 1,000 solves |
-|---|---|---|---|
-| d1.2, single rounds (offline) | 500–1,750 | $1e-5 to $3.5e-5 | $0.01–0.035 |
-| d1.2, live solves | 1,900–6,400 | $4e-5 to $1.3e-4 | $0.04–0.13 |
-| d1.3-ultra, live solves (final setup) | 1,000–3,400 | $4e-5 to $1.6e-4 | $0.04–0.16 |
-
-Not included: residential proxy bandwidth, which is billed separately and is
-likely the larger cost per solve, and the machine running the browsers. In
-Docker, the container used about 160 MiB at idle.
+browser on the demo page), which passed.
 
 ### 12. Decision models on OpenRouter, reCAPTCHA (2026-12-19)
 
@@ -458,3 +426,39 @@ scored cars on crosswalk tiles as mistakes (`liquid/d1.3` 66/100 there, 76/100
 after). `cloudflare/clairic` refuses every question type but extraction. Whole
 run cost $0.52.
 
+## Latency breakdown of one solve (container, 2026-12-11)
+
+| Step | Time |
+|---|---|
+| Open the browser tab and widget page | about 6 s |
+| Page loaded → checkbox clicked | about 5 s (includes human-like mouse movement) |
+| Checkbox clicked → challenge popup visible | 0.7–1.8 s |
+| Popup visible → first tile clicked | 0.4–2.9 s (model call about 1.5 s plus mouse movement) |
+| Verify pressed → token | about 0.7 s |
+
+## What these numbers do not show
+
+- **Accuracy in live runs:** there are no ground-truth labels. Only the offline
+  grids in section 13 have them. The operator watched the runs
+  and judged the model's picks correct; that is an observation, not a
+  measurement. Rejections (including 0/26 first submits) are attributed to
+  Google's judgement of the session, not to wrong answers.
+- **One reCAPTCHA target.** The capmonster demo may be more lenient than a
+  production site.
+- **Small samples.** Batches of 10 to 50 are not a pass rate with a margin of error.
+- **The checkbox-to-first-action pause** observed on screen is not fully
+  explained yet. In a timed run the popup-to-first-click gap was 0.4–2.9 s,
+  so the longer pause seen while watching is likely before the popup (page load
+  and the mouse path to the checkbox). The investigation was paused.
+
+## Cost summary, sections 1 to 11
+
+| Setup | Tokens per solve | Cost per solve | Per 1,000 solves |
+|---|---|---|---|
+| d1.2, single rounds (offline) | 500–1,750 | $1e-5 to $3.5e-5 | $0.01–0.035 |
+| d1.2, live solves | 1,900–6,400 | $4e-5 to $1.3e-4 | $0.04–0.13 |
+| d1.3-ultra, live solves (final setup) | 1,000–3,400 | $4e-5 to $1.6e-4 | $0.04–0.16 |
+
+Not included: residential proxy bandwidth, which is billed separately and is
+likely the larger cost per solve, and the machine running the browsers. In
+Docker, the container used about 160 MiB at idle.

@@ -1,0 +1,75 @@
+.site-title {
+	color: var(--sl-color-white);
+	gap: 0.5rem;
+	font-weight: 800;
+	letter-spacing: -0.035em;
+}
+
+.hero > img {
+	width: clamp(9rem, 24vw, 17rem);
+	justify-self: center;
+}
+
+/* The checkmark's red as the accent. */
+:root {
+	--sl-color-accent-low: #3d0a14;
+	--sl-color-accent: #e00029;
+	--sl-color-accent-high: #ff9aa5;
+	--table-edge: rgb(255 255 255 / 0.16);
+}
+:root[data-theme='light'] {
+	--sl-color-accent-low: #ffdfe2;
+	--sl-color-accent: #d10026;
+	--sl-color-accent-high: #6b0014;
+	--table-edge: rgb(0 0 0 / 0.14);
+}
+
+/* Names stay whole and headers break only between words; a table that does not fit scrolls, and a
+   shadow at its edge says so. */
+.sl-markdown-content th {
+	word-break: keep-all;
+}
+.sl-markdown-content td:first-child code {
+	white-space: nowrap;
+}
+.sl-markdown-content table {
+	background:
+		linear-gradient(to right, var(--sl-color-bg) 30%, transparent) left / 2.5rem 100% local,
+		linear-gradient(to left, var(--sl-color-bg) 30%, transparent) right / 2.5rem 100% local,
+		linear-gradient(to right, var(--table-edge), transparent) left / 0.75rem 100% scroll,
+		linear-gradient(to left, var(--table-edge), transparent) right / 0.75rem 100% scroll;
+	background-repeat: no-repeat;
+}
+@media (max-width: 49.99rem) {
+	.sl-markdown-content td:last-child:not(:nth-child(n + 4)) {
+		min-width: 13rem;
+	}
+	.sl-markdown-content td code {
+		white-space: nowrap;
+	}
+}
+
+@media (min-width: 50rem) {
+	.hero {
+		padding-block: 4rem 3rem;
+	}
+	[data-has-hero] .sl-markdown-content table {
+		display: table;
+		width: 100%;
+	}
+	/* Same columns in every table of the configuration page. */
+	.config-tables table {
+		display: table;
+		table-layout: fixed;
+		width: 100%;
+	}
+	.config-tables th:nth-child(1) { width: 38%; }
+	.config-tables th:nth-child(2) { width: 32%; }
+}
+
+/* Dark mode fills use the red itself; the lighter tint is for text. */
+:root:not([data-theme='light']) :is(.sl-link-button.primary, .sidebar-content [aria-current='page']) {
+	background-color: var(--sl-color-accent);
+	border-color: var(--sl-color-accent);
+	color: #fff;
+}

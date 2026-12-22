@@ -28,19 +28,19 @@ export interface Model {
 	brokenZh?: string;
 }
 
-const DOCKER = { setup: 'live, Docker, 10 at once, proxies (older harness)', setupZh: '实时，Docker，10 并发，代理（旧版 harness）' };
+const DOCKER = { setup: 'Residential proxies, older harness', setupZh: '住宅代理，旧版 harness' };
 // 2026-12-19, after the harness fixes for refused presses and repeated sequences.
-const BENCH = { setup: 'live, Docker, 10 at once, US residential proxies', setupZh: '实时，Docker，10 并发，美国住宅代理' };
-const ISP = { setup: 'live, Docker, 10 at once, 10 ISP proxies', setupZh: '实时，Docker，10 并发，10 个 ISP 代理' };
+const BENCH = { setup: 'Residential proxies', setupZh: '住宅代理' };
+const ISP = { setup: 'Shared ISP proxies', setupZh: '共用 ISP 代理' };
 const SINGLE = { setup: 'live, one IP, one at a time (older harness)', setupZh: '实时，单 IP，串行（旧版 harness）' };
-const SAVED = { setup: 'offline, 40 saved challenges', setupZh: '离线，40 道存档题' };
+const SAVED = { setup: 'Offline', setupZh: '离线' };
 
 export const models: Model[] = [
 	{
 		id: 'd1.3-ultra', via: 'Liquid API', pricePerM: 0.042,
 		results: {
 			'recaptcha-v2': { verified: 48, runs: 50, medianS: 15.9, costPer1k: 0.055, ...DOCKER },
-			'geetest-v4-slider': { verified: 48, runs: 50, medianS: 12.3, costPer1k: 0.027, ...DOCKER },
+			'geetest-v4-slider': { verified: 48, runs: 50, medianS: 12.3, costPer1k: 0.027, setup: 'Live, residential proxies', setupZh: '实时，住宅代理' },
 		},
 	},
 	{

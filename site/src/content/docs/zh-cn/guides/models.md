@@ -1,57 +1,68 @@
 ---
-title: 模型
-description: 选择托管或本地的决策模型，并查看已测试的模型。
+title: 选择模型
+description: 让 Captain 连接 OpenRouter、Liquid API 或本机上的开放权重。
 ---
 
-captain 使用 [OpenRouter 的 Decisions API](https://openrouter.ai/docs/guides/features/decisions-v1)，这是决策模型的开放标准。决策模型不生成文本，而是在一次前向计算中回答结构化问题。captain 只提两类问题：
+Captain 需要一个能接收图片的决策模型，由两个变量选择：
 
-| 问题 | 示例 | 回答 | 用于 |
+| 服务方 | `CAPTAIN_MODEL_URL` | `CAPTAIN_MODEL` 示例 | 密钥 |
 |---|---|---|---|
-| `noul`（是或否） | "这个方格里有公交车吗？" | 0 到 1 之间的概率 | reCAPTCHA v2 |
-| `box`（在哪里） | "图中的缺口在哪里？" | 一个边界框 | GeeTest 可选 |
+| OpenRouter | `https://openrouter.ai` | `liquid/d1.3` | `OPENROUTER_API_KEY` |
+| Liquid API | `https://api.liquid.ai` | `d1.3-ultra` | `LIQUID_API_KEY` |
+| 本机 | `http://127.0.0.1:8765` | `d1-2B` | 无 |
 
-任何能用图片回答 `noul` 的模型都可以驱动所有实时服务。`box` 是可选的：GeeTest 滑块通过扫描拼图块的轮廓来定位缺口，只在难以区分时才用边界框来判定。
+如果不确定，先用 OpenRouter 上的 `liquid/d1.3`。它在 reCAPTCHA 上 25 次全部成功，每千次约 $0.044。其他模型的对比见[模型测试结果](/zh-cn/models/)。
 
-## 选择后端
+## 模型与服务的对应
 
-用两个环境变量选择模型：
+| 服务 | 模型需要回答什么 |
+|---|---|
+| `recaptcha-v2` | 是/否问题（`noul`） |
+| `geetest-v4-slider` | 多数情况下不需要。`box` 回答有助于区分接近的位置。 |
+| `geetest-v4-slider-analysis` | 每个问题返回多个边界框，只有 Liquid API 支持 |
 
-| 后端 | `CAPTAIN_MODEL_URL` | `CAPTAIN_MODEL` | 密钥 |
-|---|---|---|---|
-| OpenRouter | `https://openrouter.ai` | `typesafe/jev-1.14`、`liquid/d1.3-ultra` 等 | `OPENROUTER_API_KEY` |
-| Liquid API | `https://api.liquid.ai` | `d1.3-ultra`、`d1.3`、`d1.2` | `LIQUID_API_KEY` |
-| 本地 | `http://127.0.0.1:8765` | `d1-2B` | 无 |
+## 固定模型版本
 
-Liquid 自己的 API 保留其原生格式。其他所有地址（包括本地）都使用 Decisions API。
+请使用准确的模型 id。Captain 会拒绝包含 `latest` 或以 `~` 开头的 id，因为基准测试中途不能更换模型。
 
-模型 id 必须固定：`~typesafe/jev-latest` 这类别名会被拒绝，因为基准测试不能中途换模型。
-
-列出 OpenRouter 上支持图片输入的决策模型：
+列出 OpenRouter 上支持图片的决策模型：
 
 ```sh
 curl -s 'https://openrouter.ai/api/v1/models?output_modalities=decisions&input_modalities=image'
 ```
 
-## 已测试的模型
+## 在本机运行开放权重
 
-哪些模型测试过、成功率和每千次求解的成本，见[模型兼容性](/zh-cn/models/)。
+[`model/server.py`](https://github.com/ichioda/captain/blob/main/model/server.py) 在本机提供 Liquid 的 `d1-2B`，模型调用免费。它需要 Python 3.12 和 [uv](https://docs.astral.sh/uv/)。
 
-## 提供方之间的差异
+1. 安装并启动服务。
 
-Decisions API 的各个提供方行为并不完全一致。captain 已处理目前遇到的差异：
+   ```sh
+   uv venv -p 3.12 model/.venv
+   VIRTUAL_ENV=model/.venv uv pip install -r model/requirements.txt
+   cd model && .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8765
+   ```
 
-- **图片尺寸。** Jev 拒绝短边小于约 290 px 的图片，而 reCAPTCHA 的方格约 100 px。客户端在发送给 Decisions API 之前，会把所有图片放大到至少 300 px。
-- **边界框。** Decisions API 每个问题只返回一个框，而且大多数提供方根本不支持 `box`。提供方拒绝时，GeeTest 滑块只靠轮廓扫描判定，4x4 reCAPTCHA 网格改用按位置的是/否问题。
-- **拒答。** 模型拒绝回答的问题会被视为未回答。
+   在 Windows 上，请先在终端中设置 `VIRTUAL_ENV`，并使用 `.venv\Scripts\uvicorn`。
 
-## 在本地运行开源权重
+2. 让 Captain 连接它。
 
-[`model/server.py`](https://github.com/ichioda/captain/blob/main/model/server.py) 在你自己的机器上通过 Decisions API 提供 Liquid 的开源权重 `d1-2B`：
+   ```ini
+   CAPTAIN_MODEL_URL=http://127.0.0.1:8765
+   CAPTAIN_MODEL=d1-2B
+   CAPTAIN_MODEL_TIMEOUT_MS=60000
+   ```
 
-```sh
-uv venv -p 3.12 model/.venv
-VIRTUAL_ENV=model/.venv uv pip install -r model/requirements.txt
-cd model && .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8765
-```
+第一次请求会加载模型，如果本机还没有权重，还会下载 3.6 GB。这次请求可能超时，下载完成后重新发送即可。之后在 Apple M3 Pro 上每次调用约 1 秒。服务一次只处理一个调用。
 
-在 Apple M3 Pro 上每张图约 1.3 s，一次处理一个请求，所以本地调用免费但是串行。权重（3.6 GB）首次使用时从 Hugging Face 下载，适用 LFM Open License v1.0。该服务没有认证，请只在本机使用。
+`d1-2B` 在 GeeTest 上测试过，但没有在 reCAPTCHA 上测试过。权重使用 LFM Open License v1.0。服务没有身份验证，请只在本机使用。
+
+## 使用其他服务
+
+任何其他 URL 都会被视为支持 [OpenRouter Decisions API](https://openrouter.ai/docs/guides/features/decisions-v1) 的服务。Captain 会发送不带密钥的 `POST /api/v1/decisions`。
+
+对所有 Decisions API 服务，Captain 会：
+
+- 把图片短边放大到至少 300 px，因为有些模型拒绝更小的图片
+- 对 4x4 的 reCAPTCHA 网格逐格提问，因为该 API 每个问题只返回一个边界框
+- 把模型拒绝回答的问题视为未回答

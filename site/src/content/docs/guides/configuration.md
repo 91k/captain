@@ -1,65 +1,79 @@
 ---
 title: Configuration
-description: Every environment variable, with its default.
+description: Every environment variable and its default.
 ---
 
-captain is configured through environment variables only. Keys are read at call time and never written to disk, logs or run records.
+Captain reads its settings from environment variables when it starts. Restart it after a change. The defaults below are for a native install. [Docker](/start/docker/#change-other-settings) changes some of them and passes on only a few.
+
+<div class="config-tables">
 
 ## Model
 
-| Variable | Default | |
+| Variable | Default | Description |
 |---|---|---|
-| `CAPTAIN_MODEL_URL` | `https://api.liquid.ai` | where the model is served, see [Models](/guides/models/) |
-| `CAPTAIN_MODEL` | `d1.2` | a pinned model id |
-| `OPENROUTER_API_KEY` | | needed when the URL is openrouter.ai |
-| `LIQUID_API_KEY` | | needed when the URL is api.liquid.ai |
-| `CAPTAIN_MODEL_TIMEOUT_MS` | `5000` | per attempt; raise it for a slow local model |
-| `CAPTAIN_MODEL_RETRY_ATTEMPTS` | `3` | total attempts per call |
+| `CAPTAIN_MODEL_URL` | `https://api.liquid.ai` | Model host. See [Choose a model](/guides/models/). |
+| `CAPTAIN_MODEL` | `d1.2` | Exact model id. Docker uses `d1.3-ultra`. |
+| `OPENROUTER_API_KEY` | | Required for openrouter.ai |
+| `LIQUID_API_KEY` | | Required for api.liquid.ai |
+| `CAPTAIN_MODEL_TIMEOUT_MS` | `5000` | Time limit for one attempt |
+| `CAPTAIN_MODEL_RETRY_ATTEMPTS` | `3` | Attempts per call, including the first |
 
 ## API and queue
 
-| Variable | Default | |
+| Variable | Default | Description |
 |---|---|---|
-| `CAPTAIN_API_HOST` | `127.0.0.1` | bind address |
-| `CAPTAIN_API_PORT` | `8787` | |
-| `CAPTAIN_API_TOKEN` | | bearer token; required when the host is not loopback |
-| `CAPTAIN_BROWSER_CONCURRENCY` | `1` | browsers solving at once |
-| `CAPTAIN_ANALYZE_CONCURRENCY` | `2` | browserless analyses at once |
-| `CAPTAIN_QUEUE_TIMEOUT_MS` | `300000` | how long a task may wait for a browser |
-| `CAPTAIN_TASK_RETENTION_MS` | `600000` | how long a finished task is kept |
+| `CAPTAIN_API_HOST` | `127.0.0.1` | Address to listen on |
+| `CAPTAIN_API_PORT` | `8787` | Port to listen on |
+| `CAPTAIN_API_TOKEN` | | Required on a non-loopback address, and ignored on a loopback one |
+| `CAPTAIN_BROWSER_CONCURRENCY` | `1` | Browser tasks at once. Docker uses 10. |
+| `CAPTAIN_ANALYZE_CONCURRENCY` | `2` | Slide analyses at once |
+| `CAPTAIN_QUEUE_TIMEOUT_MS` | `300000` | How long a task may wait in the queue |
+| `CAPTAIN_TASK_RETENTION_MS` | `600000` | How long a finished task is kept |
 
 ## Browser
 
-| Variable | Default | |
+| Variable | Default | Description |
 |---|---|---|
-| `CAPTAIN_HEADLESS` | `false` | headful is the tested setup |
-| `CAPTAIN_VIEWPORT_W`, `CAPTAIN_VIEWPORT_H` | `1280`, `800` | |
-| `CAPTAIN_BROWSER_ARGS` | | extra Chromium flags, space separated |
-| `CAPTAIN_PACE` | `0.05` | scales every human-like delay; a task's `pace` overrides it |
-| `CAPTAIN_WIDGET_TIMEOUT_MS` | `15000` | budget for the widget to load |
-| `CAPTAIN_WIDGET_RETRIES` | `2` | retries for a widget that never loaded |
+| `CAPTAIN_HEADLESS` | `false` | Hides the browser window. The benchmarks ran with it visible. |
+| `CAPTAIN_VIEWPORT_W`, `CAPTAIN_VIEWPORT_H` | `1280`, `800` | Window size |
+| `CAPTAIN_BROWSER_ARGS` | | Extra Chromium flags, separated by spaces |
+| `CAPTAIN_WIDGET_TIMEOUT_MS` | `15000` | Time limit for the captcha to load |
+| `CAPTAIN_WIDGET_RETRIES` | `2` | Extra load attempts for tasks with a proxy. Each one uses the next port number of that proxy. |
 
 ## reCAPTCHA
 
-| Variable | Default | |
-|---|---|---|
-| `CAPTAIN_MAX_ROUNDS` | `8` | rounds per solve |
-| `CAPTAIN_THRESHOLD` | `0.5` | a tile is clicked above this probability |
-| `CAPTAIN_MODEL_BAND_LOW`, `CAPTAIN_MODEL_BAND_HIGH` | `0.35`, `0.65` | tiles in this band are asked again |
-| `CAPTAIN_RELOAD_UNCERTAIN` | `true` | reload instead of guessing when a tile stays in the band |
-| `CAPTAIN_RELOAD_MULTICAPTCHA` | `true` | reload 4x4 multi-image challenges |
-| `CAPTAIN_METHOD` | `positional` | how 3x3 grids are asked |
-| `CAPTAIN_METHOD_4X4` | `boxes` | how 4x4 grids are asked; `positional` on Decisions API hosts |
+These have no effect on GeeTest.
 
-## Output and debugging
-
-| Variable | Default | |
+| Variable | Default | Description |
 |---|---|---|
-| `CAPTAIN_OUT_DIR` | `./out` | run records |
+| `CAPTAIN_MAX_ROUNDS` | `8` | Rounds per task, unless the task sets `maxRounds` |
+| `CAPTAIN_PACE` | `0.05` | Scales mouse and wait delays, unless the task sets `pace` |
+| `CAPTAIN_THRESHOLD` | `0.5` | Probability at which a tile is clicked |
+| `CAPTAIN_MODEL_BAND_LOW`, `CAPTAIN_MODEL_BAND_HIGH` | `0.35`, `0.65` | Tiles between these are asked about again |
+| `CAPTAIN_RELOAD_UNCERTAIN` | `true` | Loads a new challenge when a tile stays uncertain |
+| `CAPTAIN_RELOAD_MULTICAPTCHA` | `true` | Reloads 4x4 multi-image challenges, at most twice per task |
+| `CAPTAIN_METHOD` | `positional` | How 3x3 grids are asked |
+| `CAPTAIN_METHOD_4X4` | `boxes` | How 4x4 grids are asked. `boxes` becomes `positional` on Decisions API hosts. |
+| `CAPTAIN_BOX_PAD`, `CAPTAIN_MIN_OVERLAP` | `0.1`, `0.05` | With `boxes`: how far a box grows, and how much of a tile it must cover. Both are shares of a tile. |
+
+[`src/core/config.ts`](https://github.com/ichioda/captain/blob/main/src/core/config.ts) also has a few timing and tuning values, with the measurements behind them.
+
+## Files
+
+| Variable | Default | Description |
+|---|---|---|
+| `CAPTAIN_OUT_DIR` | `./out` | GeeTest run records, one folder per service |
 | `CAPTAIN_SOLVE_OUT_DIR` | `./out/solve` | reCAPTCHA run records |
-| `CAPTAIN_SCREENSHOTS_DIR` | | per-run crops and overlays; empty keeps none |
-| `CAPTAIN_RECORD_DIR` | | a Playwright trace and video per session |
+| `CAPTAIN_REPLAY_OUT_DIR` | `./out/replay` | Records of the `verify` command |
+| `CAPTAIN_WIDGET_CERT_DIR` | `./out/certs` | Certificates for the local page |
+| `CAPTAIN_SCREENSHOTS_DIR` | | Saves the images of every reCAPTCHA round here |
+| `CAPTAIN_RECORD_DIR` | | Saves a trace and a video of every session here. **They contain full tokens.** |
 
-:::caution
-Traces hold every response, tokens included. Keep `CAPTAIN_RECORD_DIR` local.
-:::
+## Container only
+
+| Variable | Default | Description |
+|---|---|---|
+| `CAPTAIN_NOVNC` | `1` | `0` turns the viewer off |
+| `CAPTAIN_NOVNC_PORT` | `6080` | The viewer's port inside the container |
+
+</div>

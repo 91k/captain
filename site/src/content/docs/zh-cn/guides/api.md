@@ -1,103 +1,144 @@
 ---
 title: API 参考
-description: HTTP 接口、任务生命周期和错误。
+description: 接口、任务字段、原因和错误。
 ---
 
-所有接口都在 `/v1` 下，使用 JSON。设置了 `CAPTAIN_API_TOKEN` 后，每个请求都需要 `Authorization: Bearer <token>`。
+API 位于 `/v1` 下，使用 JSON。除非监听回环地址，否则除健康检查外的每个请求都需要 `Authorization: Bearer <token>`。见[安全](/zh-cn/guides/security/#api-令牌)。
 
-| 方法 | 路径 | 作用 |
+| 方法 | 路径 | 用途 |
 |---|---|---|
-| `POST` | `/v1/tasks` | 提交任务 |
-| `GET` | `/v1/tasks/:id` | 状态和结果 |
-| `DELETE` | `/v1/tasks/:id` | 取消排队中的任务 |
-| `GET` | `/v1/runs/:id` | 已完成任务的运行记录 |
-| `POST` | `/v1/verify` | 把 token 回放到目标站点自己的校验 |
-| `GET` | `/v1/stats` | 所有运行的成功率、耗时和成本 |
-| `GET` | `/v1/health` | 存活检查、服务列表和模型配置 |
+| `POST` | [`/v1/tasks`](#创建任务) | 创建任务 |
+| `GET` | [`/v1/tasks/:id`](#查询任务) | 查询状态和结果 |
+| `DELETE` | [`/v1/tasks/:id`](#取消任务) | 取消排队中的任务 |
+| `GET` | [`/v1/runs/:id`](#读取运行记录) | 读取已完成任务的完整记录 |
+| `POST` | [`/v1/verify`](#校验-token) | 向目标站点校验 reCAPTCHA token |
+| `GET` | [`/v1/stats`](#统计) | 历史 reCAPTCHA 运行的汇总 |
+| `GET` | [`/v1/health`](#健康检查) | 检查服务是否在运行 |
 
 ## 创建任务
 
 ```http
 POST /v1/tasks?wait=60
 Content-Type: application/json
-Idempotency-Key: 7f3c…
+Idempotency-Key: order-1234
 
 {"type": "recaptcha-v2", "siteKey": "6Lf…", "domain": "example.com"}
 ```
 
-请求体是扁平的：`type` 选择服务，其余字段都是该服务的输入，未知字段会被拒绝。输入见 [reCAPTCHA v2](/zh-cn/captchas/recaptcha-v2/) 和 [GeeTest v4 滑块](/zh-cn/captchas/geetest-v4-slider/)。
+`type` 选择服务，其余字段属于该服务，未知字段会被拒绝：
 
-- `?wait=<秒数>`（最多 120）会让请求等到任务完成。如果仍在运行，会返回 `202`，之后可以轮询。
-- `Idempotency-Key` 让重试变得安全：相同的 key 和相同的请求体返回同一个任务，相同的 key 配不同的请求体返回 `409`。
+- [`recaptcha-v2`](/zh-cn/captchas/recaptcha-v2/#字段)
+- [`geetest-v4-slider`](/zh-cn/captchas/geetest-v4-slider/#字段)
+- [`geetest-v4-slider-analysis`](/zh-cn/captchas/slide-analysis/#字段)
 
-任务运行中返回 `202` 和 `Location` 请求头，完成后返回 `200`。
+有两个选项不在请求体中：
 
-## 任务
+| 选项 | 作用 |
+|---|---|
+| `?wait=<秒数>` | 让请求等到任务完成，最多 120 秒 |
+| `Idempotency-Key` 请求头 | 让重试变得安全。相同的键和请求体返回同一个任务，相同的键配不同的请求体返回 `409`。 |
 
-```json
-{ "id": "…", "status": "pending", "phase": "solving", "round": 1, "maxRounds": 8, "pollAfterMs": 2000 }
+响应是一个[任务](#查询任务)。如果 `wait` 期间任务完成，HTTP 状态为 `200`，否则为 `202`。`Location` 响应头是任务的路径。
+
+## 查询任务
+
+```http
+GET /v1/tasks/tsk_…
 ```
 
-| 字段 | 何时出现 | 含义 |
+运行中：
+
+```json
+{ "id": "tsk_…", "status": "pending", "phase": "solving", "pollAfterMs": 2000, "round": 1, "maxRounds": 8 }
+```
+
+完成后：
+
+```json
+{ "id": "tsk_…", "status": "success", "token": "03AF…", "estimatedCost": 0.00006, "latency": 15900 }
+```
+
+| 字段 | 出现时机 | 说明 |
 |---|---|---|
 | `status` | 始终 | `pending`、`success`、`fail` 或 `error` |
-| `phase` | 进行中 | `queued`、`solving` 或 `verifying` |
-| `pollAfterMs` | 进行中 | 何时再次轮询（同时以 `Retry-After` 发送） |
-| `round`、`maxRounds` | 进行中，开始求解后 | 求解进度 |
-| `token` | 完成后 | 结果：响应 token，或滑块分析的 `dx=…,dy=…` |
-| `reason` | `fail` 或 `error` | 原因，见下表 |
+| `phase` | 运行中 | `queued`、`solving` 或 `verifying` |
+| `pollAfterMs` | 运行中 | 下次轮询前的等待时间，也以秒为单位通过 `Retry-After` 发送 |
+| `round`、`maxRounds` | 运行中，开始答题后 | 答题进度 |
+| `token` | 完成后 | 求解结果，或 `null` |
+| `reason` | `fail` 和 `error` | [原因](#原因) |
 | `estimatedCost` | 完成后 | 模型成本（美元） |
 | `latency` | 完成后 | 求解耗时（毫秒），不含排队时间 |
 
-`fail` 表示求解运行了但没拿到 token；`error` 表示周边环节出了问题。完成的任务保留 10 分钟（`CAPTAIN_TASK_RETENTION_MS`）。
+完成的任务保留 10 分钟，之后 API 返回 `410`。
 
-| 原因 | 状态 | 含义 |
-|---|---|---|
-| `rounds_exhausted` | fail | 用完所有轮次仍无 token |
-| `grid_stalled` | fail | 动态网格不再变化 |
-| `verify_rejected` | fail | 目标站点的校验拒绝了 token |
-| `blocked` | fail | 验证码拒绝出题（IP 或会话） |
-| `slide_no_target` | fail | 找不到拼图块对应的缺口 |
-| `expired`、`no_grid` | fail | 题目过期或从未出现网格 |
-| `model_unavailable` | error | 模型 API 重试后仍失败 |
-| `widget_unavailable` | error | 验证码组件没有加载 |
-| `proxy_unreachable` | error | 任务的代理没有响应 |
-| `queue_timeout` | error | 等待浏览器超时 |
-| `verify_unavailable`、`verify_failed` | error | 无法读取目标站点的校验结果 |
-| `cancelled`、`teardown_failed`、`internal` | error | 被取消、清理失败或程序错误 |
+### 原因
+
+| 状态 | 原因 |
+|---|---|
+| `fail` | `rounds_exhausted`、`grid_stalled`、`blocked`、`no_grid`、`slide_no_target`、`verify_rejected` |
+| `error` | `model_unavailable`、`widget_unavailable`、`proxy_unreachable`、`queue_timeout`、`verify_failed`、`cancelled`、`internal` |
+
+各原因的含义和处理方法见[故障排查](/zh-cn/guides/troubleshooting/)。
+
+## 取消任务
+
+`DELETE /v1/tasks/:id` 返回 `204`，任务以原因 `cancelled` 结束。只能取消排队中的任务，已开始的任务返回 `400`。
+
+## 读取运行记录
+
+`GET /v1/runs/:id` 返回已完成任务的全部记录：用量、耗时，以及内容因服务而异的 `detail` 对象。任务仍在运行时返回 `404`。
 
 ## 校验 token
 
-把 token 回放到目标站点自己的校验：可以是承载校验的页面（`url`），也可以是接受 `{"recaptchaToken": …}` 的接口（`endpoint`）。`corrupt: true` 会改发一个等长的假 token，作为阴性对照。
+把 reCAPTCHA token 发送给目标站点自己的校验。这里不支持 GeeTest token，请改用任务中的 `verifyEndpoint`。
 
-```json
+```http
 POST /v1/verify
-{ "token": "03AF…", "url": "https://example.com/login" }
+Content-Type: application/json
+
+{"token": "03AF…", "url": "https://example.com/login"}
 ```
+
+| 字段 | 说明 |
+|---|---|
+| `token` | 必填，要校验的 token |
+| `url` | 执行校验的页面 |
+| `endpoint` | 接受 `POST {"recaptchaToken": "…"}` 的接口，优先于 `url` |
+| `corrupt` | 为 `true` 时发送等长的错误 token，目标站点应当拒绝它 |
 
 ```json
-{ "ok": true, "available": true, "reason": null, "detail": { … } }
+{ "ok": true, "available": true, "reason": null, "detail": {} }
 ```
 
-只有目标站点接受了 token，`ok` 才为 true。`available: false` 表示读不到结论，这不等于被拒绝。
+| `ok` | `available` | `reason` | 含义 |
+|---|---|---|---|
+| `true` | `true` | `null` | 目标站点接受了 token |
+| `false` | `true` | `verify_rejected` | 目标站点拒绝了 token |
+| `false` | `false` | `verify_unavailable` | 无法读取结果，不等于拒绝 |
+
+## 统计
+
+`GET /v1/stats` 汇总磁盘上的运行记录：按服务、域名和网格大小统计的成功情况，以及耗时和成本。目前包含 reCAPTCHA 求解和命令行的滑块分析，不包含通过 API 提交的 GeeTest 任务。
+
+## 健康检查
+
+`GET /v1/health` 始终不需要令牌。它返回服务列表、排队和运行中的任务数，以及是否设置了模型密钥。它不会调用模型。
 
 ## 错误
 
-错误格式统一，HTTP 状态码与错误码对应：
-
 ```json
-{ "code": "invalid_request", "message": "siteKey is not a valid site key", "retryable": false }
+{ "code": "invalid_request", "message": "siteKey: invalid format", "retryable": false }
 ```
 
-| 错误码 | HTTP |
+| HTTP | `code` |
 |---|---|
-| `invalid_request` | 400 |
-| `unauthorized` | 401 |
-| `not_found` | 404 |
-| `conflict`、`cancelled` | 409 |
-| `gone` | 410 |
-| `internal` | 500 |
-| `model_unavailable`、`widget_unavailable`、`proxy_unreachable`、`verify_failed` | 502 |
-| `queue_timeout` | 503 |
+| 400 | `invalid_request` |
+| 401 | `unauthorized` |
+| 404 | `not_found` |
+| 409 | `conflict` |
+| 410 | `gone` |
+| 500 | `internal` |
+| 502 | `widget_unavailable`、`proxy_unreachable`、`model_unavailable`、`verify_failed` |
+| 503 | `queue_timeout` |
 
-错误信息只指出出错的字段，从不回显其值。
+任务失败不是 HTTP 错误。它以 `200` 返回，由 `status` 和 `reason` 说明发生了什么。

@@ -1,0 +1,4 @@
+entrypoint.sh text eol=lf
+site/public/install.sh text eol=lf
+scripts/captain.mjs text eol=lf
+*.tgz binary

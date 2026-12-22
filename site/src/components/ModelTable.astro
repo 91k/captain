@@ -24,11 +24,13 @@ const ranked = service
 			// Live runs first: they faced the real widget. Then success, then cost.
 			.sort((a, b) => Number(!a.r.medianS) - Number(!b.r.medianS) || b.r.verified / b.r.runs - a.r.verified / a.r.runs || a.r.costPer1k - b.r.costPer1k)
 	: [];
+// A setup shared by every row says nothing; the page text covers it.
+const showSetup = new Set(ranked.map(({ r }) => r.setup)).size > 1;
 ---
 
 {service ? (
 	<table>
-		<thead><tr><th>{t.model}</th><th>{t.success}</th><th>{t.median}</th><th>{t.cost}</th><th>{t.setup}</th></tr></thead>
+		<thead><tr><th>{t.model}</th><th>{t.success}</th><th>{t.median}</th><th>{t.cost}</th>{showSetup && <th>{t.setup}</th>}</tr></thead>
 		<tbody>
 			{ranked.map(({ m, r }) => (
 				<tr>
@@ -36,7 +38,7 @@ const ranked = service
 					<td><strong>{Math.round((r.verified / r.runs) * 100)}%</strong> ({r.verified}/{r.runs})</td>
 					<td>{r.medianS ? r.medianS + ' s' : '–'}</td>
 					<td>{usd(r.costPer1k)}</td>
-					<td>{lang === 'zh' ? r.setupZh : r.setup}</td>
+					{showSetup && <td>{lang === 'zh' ? r.setupZh : r.setup}</td>}
 				</tr>
 			))}
 		</tbody>
