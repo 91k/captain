@@ -1,43 +1,54 @@
 ---
 title: reCAPTCHA v2
-description: Image challenges, solved in a real browser.
+description: Task fields, supported challenges and limits for the recaptcha-v2 service.
 ---
 
-**Service:** `recaptcha-v2` · **Model questions:** `noul` · **Verified:** 48/50 (d1.3-ultra), 9/10 (Jev 1.14)
+The `recaptcha-v2` service clicks the checkbox and answers image challenges until Google issues a token.
 
-The solver loads the reCAPTCHA widget under the target's hostname, clicks the checkbox, and answers the image challenge round by round until Google issues a token.
-
-## Input
-
-| Field | Required | |
-|---|:-:|---|
-| `siteKey` | ✓ | the site's reCAPTCHA key |
-| `domain` | ✓ | the site's hostname (or pass `url` instead) |
-| `maxRounds` | | rounds before giving up, default 8 |
-| `proxy` | | `http://user:pass@host:port`, one per task |
-| `userAgent` | | override the browser's user agent |
-| `pace` | | scales human-like delays, 0 to 4 |
-| `verifyUrl` | | a page hosting the site's own check, to confirm the token |
-| `verifyEndpoint` | | an endpoint that accepts `{"recaptchaToken": …}` |
+## Example
 
 ```json
 {
   "type": "recaptcha-v2",
   "siteKey": "6LfAuT8rAAAAACJ5tdL0Tnl2rou_3Ypio5xKHXx0",
-  "domain": "capmonster.cloud",
-  "verifyUrl": "https://capmonster.cloud/en/demo/recaptcha-v2"
+  "domain": "capmonster.cloud"
 }
 ```
 
-## What it handles
+The token is the reCAPTCHA response string.
 
-- **3x3 static grids:** one question per tile position, in one model call.
-- **3x3 dynamic grids** ("click verify once there are none left"): new tiles are asked as they appear.
-- **4x4 "squares":** one region question on Liquid's API, per-position questions on Decisions API hosts.
-- **Uncertain tiles:** a tile between 0.35 and 0.65 is asked again on its own; if it stays uncertain, the solver reloads instead of guessing.
+## Fields
 
-## Good to know
+| Field | Required | Description |
+|---|:-:|---|
+| `siteKey` | Yes | The site's reCAPTCHA key |
+| `domain` | Yes | The site's hostname. You can pass `url` instead, and Captain uses its hostname. |
+| `verifyEndpoint` | | An endpoint that accepts `POST {"recaptchaToken": "…"}`. Captain sends the token there to check it. |
+| `maxRounds` | | Rounds before giving up. Default 8. |
+| `method` | | How the model is asked: `positional`, `perTile`, `ensemble` or `boxes`. The default suits each grid size. |
+| `proxy` | | An HTTP proxy for this task: `http://user:pass@host:port` |
+| `userAgent` | | Replaces the browser's user agent |
+| `pace` | | Scales mouse and wait delays, up to 4. Default 0.05. |
 
-- Google rarely accepts the first submit of an attempt (0/16 measured), even with answers that look right, so most solves take a second round.
-- One IP gets blocked after roughly 9 to 17 attempts, depending on pace. Give each task its own proxy.
-- A token is only proof of a solve once the target accepted it. Use `verifyUrl` or `verifyEndpoint` to check.
+## Supported challenges
+
+| Challenge | How it is answered |
+|---|---|
+| 3x3, fixed images | One yes or no question per tile, in a single model call |
+| 3x3, tiles that get replaced | The same, then each new tile is checked as it appears |
+| 4x4, one image split into squares | On Liquid's API, the model boxes the objects. On other hosts, one question per tile. |
+
+A tile with a probability between 0.35 and 0.65 is asked about again. If it stays in that range, Captain loads a new challenge instead of guessing.
+
+## Check that the token was accepted
+
+With `verifyEndpoint` set, read the result in two places:
+
+- **The target rejected the token:** the task ends as `fail` with the reason `verify_rejected`.
+- **The check could not be read:** the task still ends as `success`. The run record from `GET /v1/runs/:id` then has `detail.verification.available` set to `false`.
+
+## Limits
+
+- Google often rejects an answer that looks right and serves another challenge. In the 50-run benchmark, a solve took 1.9 rounds on average and 5 at most.
+- Google starts refusing challenges after repeated attempts from one address. In testing that took 9 to 17 attempts, and the task then fails with `blocked`.
+- Audio challenges, invisible reCAPTCHA and reCAPTCHA v3 are not supported.

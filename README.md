@@ -1,100 +1,131 @@
 # Captain
 
-English · [简体中文](README.zh-CN.md)
+![Captain](docs/banner.png)
 
-Captain solves captchas in real browsers. You post a task to its HTTP API. A headful Chromium opens the challenge, asks a vision model what it sees, clicks or drags, and returns the token.
+English · [简体中文](README.zh-CN.md) · [Documentation](https://captain.udp.re)
 
-Each captcha type is a separate service behind the same API. The model is a setting.
+Captain solves captchas in real browsers. You post a task to its HTTP API, Chromium opens the challenge, a decision model says what is in the picture, and you get the token back.
 
-## Services
+It is a research project. Run it only against [systems you own or have permission to test](#responsible-use).
 
-| Service | Covers | Verified | Median |
-|---|---|:-:|:-:|
-| `recaptcha-v2` | 3x3 static, 3x3 dynamic, 4x4 image grids | 48/50 | 15.9 s |
-| `geetest-v4-slider` | slide puzzle in the browser | 48/50 | 12.3 s |
-| `geetest-v4-slider-analysis` | slide puzzle offline: image in, offset out | 40/40 | ~1 s |
+| Captcha | Service | Accepted by the server | Median | Model cost per 1,000 |
+|---|---|:-:|:-:|:-:|
+| reCAPTCHA v2 image grids | `recaptcha-v2` | 48 of 50 | 15.9 s | $0.055 |
+| GeeTest v4 slide | `geetest-v4-slider` | 48 of 50 | 12.3 s | $0.027 |
 
-These are 50 live solves per service in Docker, run 10 at a time with one residential proxy each, against the public demo pages. A solve counts only if the target's server accepted the token. Details are in [docs/results.md](docs/results.md).
-
-## Models
-
-Captain talks to models through [OpenRouter's Decisions API](https://openrouter.ai/docs/guides/features/decisions-v1). It asks two kinds of question: yes/no ("does this tile contain a bus?") and where ("where is the hole?"). Pick a backend with two variables:
-
-| Backend | `CAPTAIN_MODEL_URL` | `CAPTAIN_MODEL` | Key |
-|---|---|---|---|
-| OpenRouter | `https://openrouter.ai` | `liquid/d1.3`, `typesafe/jev-1.14`, ... | `OPENROUTER_API_KEY` |
-| Liquid API | `https://api.liquid.ai` | `d1.3-ultra`, `d1.3`, `d1.2` | `LIQUID_API_KEY` |
-| Local | `http://127.0.0.1:8765` | `d1-2B` | none |
-
-reCAPTCHA v2, 25 live solves per model on OpenRouter:
-
-| Model | Verified | Cost / 1k |
-|---|:-:|:-:|
-| `liquid/d1.3` | 25/25 | $0.044 |
-| `liquid/d1.3-ultra` | 25/25 | $0.11 |
-| `typesafe/jev-1.14` | 24/25 | $0.33 |
-| `cloudflare/clef-flash` | 24/25 | $0.15 |
-| `respan/span-02` | 23/25 | $0.12 |
-| `microsoft/microsoft-decision-1.1` | 22/25 | $0.21 |
-| `perplexity/pplx-decider-v1.2` | 21/25 | $0.089 |
-| `perplexity/pplx-decider-flash-v1.2` | 20/25 | $0.037 |
-| `google/gemini-decision-2` | 20/25 | $1.19 |
-| `baseten/joey-1` | 12/25 | $0.25 |
-
-GeeTest has only been run on the `d1` family and Jev (40/40 each, offline). An offline run of 31 models on 100 reCAPTCHA grids and the full setups are in [docs/results.md](docs/results.md).
-
-To run `d1-2B` locally, see [`model/server.py`](model/server.py). It serves the open weights behind the same API.
+Both ran on public demo pages with `d1.3-ultra`, 10 at a time in Docker, with one residential proxy per task. A third service, `geetest-v4-slider-analysis`, works from a saved image without a browser.
 
 ## Quick start
 
+**macOS and Linux**
+
 ```sh
-npm install
-npm run check && npm test
-OPENROUTER_API_KEY=... CAPTAIN_MODEL_URL=https://openrouter.ai CAPTAIN_MODEL=liquid/d1.3 npm run api
+curl -fsSL https://captain.udp.re/install.sh | sh
 ```
 
-Queue a task and poll it:
+**Windows (PowerShell)**
+
+```powershell
+irm https://captain.udp.re/install.ps1 | iex
+```
+
+The installer needs no administrator rights. It sets up Captain in `~/.captain`, downloads Chromium, and adds Node.js if you do not have version 22 or newer.
+
+Add your [OpenRouter](https://openrouter.ai) key to `~/.captain/.env`, open a new terminal and start the API:
 
 ```sh
-curl -s -X POST http://127.0.0.1:8787/v1/tasks \
+captain start
+```
+
+In a second terminal, solve GeeTest's public demo. On macOS and Linux:
+
+```sh
+curl -s -X POST 'http://127.0.0.1:8787/v1/tasks?wait=60' \
   -H 'content-type: application/json' \
   -d '{"type":"geetest-v4-slider","captchaId":"54088bb07d2df3c46b79f80300b0abbe","domain":"gt4.geetest.com"}'
-
-curl -s http://127.0.0.1:8787/v1/tasks/<id>
 ```
 
-With Docker, you can watch the browsers at http://127.0.0.1:6080/vnc.html:
+In PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post 'http://127.0.0.1:8787/v1/tasks?wait=60' `
+  -ContentType 'application/json' `
+  -Body '{"type":"geetest-v4-slider","captchaId":"54088bb07d2df3c46b79f80300b0abbe","domain":"gt4.geetest.com"}'
+```
+
+The answer looks like this, with your token in it:
+
+```json
+{ "id": "tsk_…", "status": "success", "token": "…", "estimatedCost": 0.00003, "latency": 12300 }
+```
+
+If `status` is `pending`, the task is still running: ask again at `/v1/tasks/<id>`. For `fail` or `error`, see [Troubleshooting](https://captain.udp.re/guides/troubleshooting/).
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `captain start` | Runs the API |
+| `captain update` | Installs the latest version |
+| `captain autoupdate off` | Stops automatic updates, which are on by default. `on` turns them back on |
+| `captain version` | Shows the installed version |
+
+While it runs, Captain checks for updates every 6 hours and restarts only after 10 idle minutes. To remove it, delete `~/.captain` and take its `bin` folder out of your `PATH`.
+
+### With Docker
+
+In a copy of this repository, create a `.env` file with your model settings and a random `CAPTAIN_API_TOKEN`, then run:
 
 ```sh
-docker compose build
-OPENROUTER_API_KEY=... CAPTAIN_API_TOKEN=... docker compose up -d
+npm run install:service
 ```
 
-Task parameters:
+Requests now need the header `Authorization: Bearer <token>`. You can watch the browsers at http://127.0.0.1:6080/vnc.html.
 
-| Service | Required | Optional |
-|---|---|---|
-| `recaptcha-v2` | `siteKey`, `domain` | `maxRounds` |
-| `geetest-v4-slider` | `captchaId`, `domain` | `maxAttempts`, `riskType` |
-| both | | `proxy`, `userAgent`, `pace`, `verifyEndpoint` |
+### From source
 
-The API also has `GET /v1/runs/:id`, `POST /v1/verify`, `GET /v1/stats` and `GET /v1/health`. Add `?wait=<seconds>` to a `POST` to block until the task finishes. When `CAPTAIN_API_TOKEN` is set, every request needs `Authorization: Bearer <token>`.
+With Node.js 22 or newer and a `.env` file in your copy of this repository:
 
-## Adding a captcha
+```sh
+npm install
+npx patchright install chromium
+npm run build
+node --env-file=.env dist/apps/api.js
+```
 
-Create `src/services/<vendor>/<version>[/<type>]/`, implement `Service` from [`src/core/contract.ts`](src/core/contract.ts), and register it in [`src/services/index.ts`](src/services/index.ts). Services import from `core` and never from each other; `npm run check` enforces that.
+## Models
 
-Benchmarks with other models and other targets are welcome too.
+Captain works with decision models that accept images, through OpenRouter, Liquid's API or [open weights on your machine](https://captain.udp.re/guides/models/#run-open-weights-locally). These are the best results from 25 live reCAPTCHA tasks per model on OpenRouter:
 
-## Limitations
+| Model | Accepted | Cost per 1,000 |
+|---|:-:|:-:|
+| `liquid/d1.3` | 25 of 25 | $0.044 |
+| `liquid/d1.3-ultra` | 25 of 25 | $0.11 |
+| `cloudflare/clef-flash` | 24 of 25 | $0.15 |
+| `typesafe/jev-1.14` | 24 of 25 | $0.33 |
 
-- Only the public demo pages were benchmarked. Real sites may judge sessions more strictly.
-- One IP gets blocked after roughly 9 to 17 attempts, so rotate proxies.
+[All model results](https://captain.udp.re/models/)
+
+## Documentation
+
+- [Quick start](https://captain.udp.re/start/quickstart/)
+- [How it works](https://captain.udp.re/start/how-it-works/)
+- [API reference](https://captain.udp.re/guides/api/) and [configuration](https://captain.udp.re/guides/configuration/)
+- [Troubleshooting](https://captain.udp.re/guides/troubleshooting/)
+- [Security](https://captain.udp.re/guides/security/): read this before you expose the API
+- [Contributing](https://captain.udp.re/project/contributing/): benchmark a model or add a captcha
+- [Lab log](docs/results.md): every measurement, including the failures
+
+## Limits
+
+- Only public demo pages were tested. Other sites may be stricter.
+- Captchas start refusing an address after repeated attempts. On reCAPTCHA that took 9 to 17.
+- Tasks are kept in memory, so a restart loses them.
 
 ## Responsible use
 
-Captain is a research project. Run it only against systems you own or have permission to test.
+Captchas protect sites from abuse. Run Captain only on systems you own, systems you have permission to test, or demo pages that vendors publish for testing.
 
 ## License
 
-[Apache-2.0](LICENSE). Model weights are not part of this repository and keep their own licenses.
+[Apache-2.0](LICENSE). Model weights are not included and have their own licenses.

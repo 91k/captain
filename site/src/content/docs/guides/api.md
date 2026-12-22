@@ -1,103 +1,144 @@
 ---
 title: API reference
-description: The HTTP endpoints, the task lifecycle, and the errors.
+description: Endpoints, task fields, reasons and errors.
 ---
 
-All endpoints are under `/v1` and speak JSON. With `CAPTAIN_API_TOKEN` set, every request needs `Authorization: Bearer <token>`.
+The API speaks JSON under `/v1`. Except on a loopback address, every request but the health check needs `Authorization: Bearer <token>`. See [Security](/guides/security/#the-api-token).
 
-| Method | Path | What it does |
+| Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/v1/tasks` | Queue a task |
-| `GET` | `/v1/tasks/:id` | Status and result |
-| `DELETE` | `/v1/tasks/:id` | Cancel a queued task |
-| `GET` | `/v1/runs/:id` | The run record of a finished task |
-| `POST` | `/v1/verify` | Replay a token into the target's own check |
-| `GET` | `/v1/stats` | Success rate, timings and cost over all runs |
-| `GET` | `/v1/health` | Liveness, services and model configuration |
+| `POST` | [`/v1/tasks`](#create-a-task) | Create a task |
+| `GET` | [`/v1/tasks/:id`](#read-a-task) | Read its status and result |
+| `DELETE` | [`/v1/tasks/:id`](#cancel-a-task) | Cancel it while it is queued |
+| `GET` | [`/v1/runs/:id`](#read-a-run-record) | Read the full record of a finished task |
+| `POST` | [`/v1/verify`](#verify-a-token) | Check a reCAPTCHA token against the target |
+| `GET` | [`/v1/stats`](#statistics) | Totals over past reCAPTCHA runs |
+| `GET` | [`/v1/health`](#health) | Check that the server is up |
 
 ## Create a task
 
 ```http
 POST /v1/tasks?wait=60
 Content-Type: application/json
-Idempotency-Key: 7f3c…
+Idempotency-Key: order-1234
 
 {"type": "recaptcha-v2", "siteKey": "6Lf…", "domain": "example.com"}
 ```
 
-The body is flat: `type` picks the service, and every other field is that service's input. Unknown fields are rejected. See [reCAPTCHA v2](/captchas/recaptcha-v2/) and [GeeTest v4 slide](/captchas/geetest-v4-slider/) for the inputs.
+`type` selects the service. The other fields belong to that service, and unknown fields are rejected:
 
-- `?wait=<seconds>` (up to 120) holds the request until the task finishes. If it is still running, you get `202` and can poll.
-- `Idempotency-Key` makes retries safe: the same key with the same body returns the same task, and the same key with another body is a `409`.
+- [`recaptcha-v2`](/captchas/recaptcha-v2/#fields)
+- [`geetest-v4-slider`](/captchas/geetest-v4-slider/#fields)
+- [`geetest-v4-slider-analysis`](/captchas/slide-analysis/#fields)
 
-The response is `202` with a `Location` header while the task runs, or `200` once it finished.
+Two options are not part of the body:
 
-## The task
+| Option | Effect |
+|---|---|
+| `?wait=<seconds>` | Holds the request until the task finishes, for up to 120 seconds |
+| `Idempotency-Key` header | Makes retries safe. The same key and body return the same task. The same key with another body returns `409`. |
 
-```json
-{ "id": "…", "status": "pending", "phase": "solving", "round": 1, "maxRounds": 8, "pollAfterMs": 2000 }
+The response is a [task](#read-a-task). Its HTTP status is `200` if `wait` saw the task finish, and `202` otherwise. The `Location` header holds the task's path.
+
+## Read a task
+
+```http
+GET /v1/tasks/tsk_…
 ```
 
-| Field | When | Meaning |
-|---|---|---|
-| `status` | always | `pending`, `success`, `fail` or `error` |
-| `phase` | pending | `queued`, `solving` or `verifying` |
-| `pollAfterMs` | pending | when to poll again (also sent as `Retry-After`) |
-| `round`, `maxRounds` | pending, once solving | progress through the challenge |
-| `token` | finished | the solution: a response token, or `dx=…,dy=…` for slide analysis |
-| `reason` | `fail` or `error` | why, see below |
-| `estimatedCost` | finished | model cost in USD |
-| `latency` | finished | solve time in ms, queue time excluded |
+While the task runs:
 
-`fail` means the solve ran and did not get a token. `error` means something around it broke. Finished tasks are kept for 10 minutes (`CAPTAIN_TASK_RETENTION_MS`).
+```json
+{ "id": "tsk_…", "status": "pending", "phase": "solving", "pollAfterMs": 2000, "round": 1, "maxRounds": 8 }
+```
 
-| Reason | Status | Meaning |
+Once it has finished:
+
+```json
+{ "id": "tsk_…", "status": "success", "token": "03AF…", "estimatedCost": 0.00006, "latency": 15900 }
+```
+
+| Field | Present | Description |
 |---|---|---|
-| `rounds_exhausted` | fail | every round used, no token |
-| `grid_stalled` | fail | a dynamic grid stopped changing |
-| `verify_rejected` | fail | the target's check refused the token |
-| `blocked` | fail | the captcha refused to serve a challenge (IP or session) |
-| `slide_no_target` | fail | no hole found for the piece |
-| `expired`, `no_grid` | fail | the challenge expired or never showed a grid |
-| `model_unavailable` | error | the model API failed after retries |
-| `widget_unavailable` | error | the captcha widget did not load |
-| `proxy_unreachable` | error | the task's proxy did not answer |
-| `queue_timeout` | error | waited too long for a browser |
-| `verify_unavailable`, `verify_failed` | error | the target's check could not be read |
-| `cancelled`, `teardown_failed`, `internal` | error | cancelled, cleanup failed, or a bug |
+| `status` | Always | `pending`, `success`, `fail` or `error` |
+| `phase` | Pending | `queued`, `solving` or `verifying` |
+| `pollAfterMs` | Pending | How long to wait before the next poll. Also sent as `Retry-After`, in seconds. |
+| `round`, `maxRounds` | Pending, once rounds start | Progress through the challenge |
+| `token` | Finished | The solution, or `null` |
+| `reason` | `fail` and `error` | A [reason](#reasons) |
+| `estimatedCost` | Finished | Model cost in USD |
+| `latency` | Finished | Solve time in milliseconds, without time in the queue |
+
+Finished tasks are kept for 10 minutes. After that, the API answers `410`.
+
+### Reasons
+
+| Status | Reasons |
+|---|---|
+| `fail` | `rounds_exhausted`, `grid_stalled`, `blocked`, `no_grid`, `slide_no_target`, `verify_rejected` |
+| `error` | `model_unavailable`, `widget_unavailable`, `proxy_unreachable`, `queue_timeout`, `verify_failed`, `cancelled`, `internal` |
+
+[Troubleshooting](/guides/troubleshooting/) explains each one and what to do.
+
+## Cancel a task
+
+`DELETE /v1/tasks/:id` answers `204` and ends the task with the reason `cancelled`. It works only while the task is queued. A task that has started returns `400`.
+
+## Read a run record
+
+`GET /v1/runs/:id` returns everything recorded about a finished task: usage, timing and a `detail` object that depends on the service. While the task is pending, it returns `404`.
 
 ## Verify a token
 
-Replays a token into the target's own check, either a page that hosts it (`url`) or an endpoint that accepts `{"recaptchaToken": …}` (`endpoint`). `corrupt: true` sends a same-length dummy instead, as a negative control.
+Sends a reCAPTCHA token to the target's own check. GeeTest tokens are not supported here, so use `verifyEndpoint` on the task instead.
 
-```json
+```http
 POST /v1/verify
-{ "token": "03AF…", "url": "https://example.com/login" }
+Content-Type: application/json
+
+{"token": "03AF…", "url": "https://example.com/login"}
 ```
+
+| Field | Description |
+|---|---|
+| `token` | Required. The token to check. |
+| `url` | A page that runs the check |
+| `endpoint` | An endpoint that accepts `POST {"recaptchaToken": "…"}`. It takes priority over `url`. |
+| `corrupt` | `true` sends a wrong token of the same length, which the target should reject |
 
 ```json
-{ "ok": true, "available": true, "reason": null, "detail": { … } }
+{ "ok": true, "available": true, "reason": null, "detail": {} }
 ```
 
-`ok` is true only when the target accepted the token. `available: false` means no verdict could be read, which is not a rejection.
+| `ok` | `available` | `reason` | Meaning |
+|---|---|---|---|
+| `true` | `true` | `null` | The target accepted the token |
+| `false` | `true` | `verify_rejected` | The target rejected it |
+| `false` | `false` | `verify_unavailable` | No answer could be read, which is not a rejection |
+
+## Statistics
+
+`GET /v1/stats` adds up the run records on disk: success by service, domain and grid size, solve times and cost. It currently covers reCAPTCHA solves and command-line slide analyses. GeeTest tasks sent through the API are not included.
+
+## Health
+
+`GET /v1/health` never needs a token. It lists the services, the number of queued and running tasks, and whether a model key is set. It does not call the model.
 
 ## Errors
 
-Errors have one shape and an HTTP status that matches the code:
-
 ```json
-{ "code": "invalid_request", "message": "siteKey is not a valid site key", "retryable": false }
+{ "code": "invalid_request", "message": "siteKey: invalid format", "retryable": false }
 ```
 
-| Code | HTTP |
+| HTTP | `code` |
 |---|---|
-| `invalid_request` | 400 |
-| `unauthorized` | 401 |
-| `not_found` | 404 |
-| `conflict`, `cancelled` | 409 |
-| `gone` | 410 |
-| `internal` | 500 |
-| `model_unavailable`, `widget_unavailable`, `proxy_unreachable`, `verify_failed` | 502 |
-| `queue_timeout` | 503 |
+| 400 | `invalid_request` |
+| 401 | `unauthorized` |
+| 404 | `not_found` |
+| 409 | `conflict` |
+| 410 | `gone` |
+| 500 | `internal` |
+| 502 | `widget_unavailable`, `proxy_unreachable`, `model_unavailable`, `verify_failed` |
+| 503 | `queue_timeout` |
 
-Error messages name the field that was wrong and never echo its value.
+A task that fails is not an HTTP error. It is returned with `200`, and its `status` and `reason` tell you what happened.

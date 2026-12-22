@@ -1,12 +1,18 @@
 ---
 title: Responsible use
-description: What this project is for.
+description: What Captain is for, and where you may run it.
 ---
 
-captain is a research project: it measures how far a small decision model gets on real captchas, and the benchmarks were run against the captcha vendors' and solver services' own public demo pages.
+Captain is a research project. It measures how well small decision models handle real captchas.
 
-Captchas protect real sites. Use captain only on systems you own or have permission to test. Running it against someone else's site can break their terms of service and the law.
+Captchas protect sites from abuse. Run Captain only against:
+
+- sites and systems you own
+- systems whose owner has given you permission to test them
+- demo pages that vendors publish for testing, within their terms
+
+Using it on someone else's site without permission can break that site's terms and the law.
 
 ## License
 
-Apache-2.0. Model weights are not part of the repository and keep their own licenses; Liquid's `d1-2B` uses the LFM Open License v1.0.
+Captain is licensed under [Apache-2.0](https://github.com/ichioda/captain/blob/main/LICENSE). Model weights are not included and have their own licenses. Liquid's `d1-2B` uses the LFM Open License v1.0.

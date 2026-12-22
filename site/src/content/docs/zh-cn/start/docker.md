@@ -1,43 +1,89 @@
 ---
 title: Docker
-description: 在容器中运行 API 和浏览器池。
+description: 在容器中运行 API 和浏览器，并观看它们工作。
 ---
 
-容器在 Sway 合成器下运行有头 Chromium，并提供 noVNC 画面，可以实时观看浏览器操作。基准测试使用的就是这套环境。
+容器中包含 API、有界面的 Chromium，以及用来观看浏览器的查看器。50 次的基准测试使用的就是这套环境。
+
+## 安装
+
+你需要 Docker 和 Compose 2.20.2 或更高版本。安装脚本还需要 Node.js 22 或更高版本，但不需要安装 npm 依赖。
+
+1. 克隆仓库。
+
+   ```sh
+   git clone https://github.com/ichioda/captain
+   cd captain
+   ```
+
+2. 在仓库根目录创建 `.env` 文件。Compose 会读取它，Git 会忽略它。
+
+   ```ini
+   # 任意足够长的随机字符串，例如 openssl rand -hex 24 的输出
+   CAPTAIN_API_TOKEN=...
+
+   OPENROUTER_API_KEY=sk-or-...
+   CAPTAIN_MODEL_URL=https://openrouter.ai
+   CAPTAIN_MODEL=liquid/d1.3
+   ```
+
+   如果不写两行 `CAPTAIN_MODEL` 配置，容器会使用 Liquid API 上的 `d1.3-ultra`，并需要 `LIQUID_API_KEY`。
+
+3. 构建并启动容器。
+
+   ```sh
+   npm run install:service
+   ```
+
+   安装脚本会检查配置、构建镜像，并等待 API 就绪。如果没有 Node.js，请改用 `docker compose up --build -d`。
+
+## 发送请求
+
+容器始终要求 API 令牌：
 
 ```sh
-git clone https://github.com/ichioda/captain
-cd captain
-docker compose build
+curl -s http://127.0.0.1:8787/v1/stats -H "Authorization: Bearer <你的令牌>"
 ```
 
-带上模型密钥和 API 令牌启动：
-
-```sh
-export OPENROUTER_API_KEY=sk-or-...
-export CAPTAIN_MODEL_URL=https://openrouter.ai
-export CAPTAIN_MODEL=typesafe/jev-1.14
-export CAPTAIN_API_TOKEN=$(openssl rand -hex 24)
-docker compose up -d
-```
-
-| 端口 | 用途 |
+| 地址 | 用途 |
 |---|---|
-| `127.0.0.1:8787` | HTTP API |
-| `127.0.0.1:6080` | noVNC：打开 http://127.0.0.1:6080/vnc.html 观看 |
+| `http://127.0.0.1:8787` | HTTP API |
+| `http://127.0.0.1:6080/vnc.html` | 查看器，没有密码 |
 
-两个端口都只绑定在本机。设置了 `CAPTAIN_API_TOKEN` 后，每个 API 请求都需要 `Authorization: Bearer $CAPTAIN_API_TOKEN` 请求头。
+两个端口都只在本机开放。修改之前请先阅读[安全](/zh-cn/guides/security/)。
 
-## 并发
+## 调整浏览器数量
 
-`CAPTAIN_BROWSER_CONCURRENCY` 设置同时求解的浏览器数量（compose 文件默认 10）。每个都是完整的浏览器，请按机器的内存和 CPU 调整。多出的任务在队列中等待；等待超过 `CAPTAIN_QUEUE_TIMEOUT_MS`（5 分钟）的任务以 `queue_timeout` 失败。
+`CAPTAIN_BROWSER_CONCURRENCY` 决定同时求解的任务数，compose 文件默认为 10。如果内存或 CPU 不够，请调低。其余任务会排队，最多等待 5 分钟。
 
-## 在 Docker 中使用本地模型
+## 修改其他配置
 
-要使用宿主机上运行的开源权重模型（见[模型](/zh-cn/guides/models/)），让容器指向宿主机：
+Compose 只会把 `.env` 中的这些变量传给容器：
 
-```sh
-export CAPTAIN_MODEL_URL=http://host.docker.internal:8765
-export CAPTAIN_MODEL=d1-2B
-docker compose up -d
+- `CAPTAIN_MODEL_URL`、`CAPTAIN_MODEL`、`CAPTAIN_MODEL_TIMEOUT_MS`
+- `OPENROUTER_API_KEY`、`LIQUID_API_KEY`
+- `CAPTAIN_API_TOKEN`、`CAPTAIN_BROWSER_CONCURRENCY`
+
+要使用[配置](/zh-cn/guides/configuration/)中的其他变量，请把它加到 `docker-compose.yml` 的 `environment` 下。
+
+## 使用宿主机上的模型
+
+在宿主机上启动[本地模型服务](/zh-cn/guides/models/#在本机运行开放权重)，然后让容器连接它：
+
+```ini
+CAPTAIN_MODEL_URL=http://host.docker.internal:8765
+CAPTAIN_MODEL=d1-2B
+CAPTAIN_MODEL_TIMEOUT_MS=60000
 ```
+
+在 Linux 上，如果服务只监听宿主机的 `127.0.0.1`，容器无法访问它。模型服务没有身份验证，因此改为监听其他地址时，请用防火墙阻止外部访问。
+
+## 更新、查看和移除
+
+| 操作 | 命令 |
+|---|---|
+| 更新 | 先 `git pull`，再 `npm run install:service` |
+| 查看日志 | `docker compose logs solver` |
+| 移除容器 | `docker compose down` |
+
+移除容器后，运行记录仍保留在宿主机的 `out/` 中。

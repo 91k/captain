@@ -1,22 +1,11 @@
 ---
 title: GeeTest v4 滑块
-description: 滑块拼图，可在浏览器中实时求解，也可只分析一张图。
+description: geetest-v4-slider 服务的任务字段、方法和限制。
 ---
 
-**服务：** `geetest-v4-slider`、`geetest-v4-slider-analysis` · **模型问题：** `box`，可选 · **校验通过：** 48/50（d1.3-ultra）
+`geetest-v4-slider` 服务在浏览器中打开滑块拼图，找到缺口，并把拼图块拖进去。如果只有保存的图片、不需要浏览器，请使用[滑块图片分析](/zh-cn/captchas/slide-analysis/)。
 
-## 实时：`geetest-v4-slider`
-
-在目标站点的主机名下打开 GeeTest 组件，读取背景图和拼图块，找到拼图块的位置，然后像真人一样拖过去。token 是组件的 validate 数据。
-
-| 字段 | 必填 | |
-|---|:-:|---|
-| `captchaId` | ✓ | 32 位的 GeeTest v4 id |
-| `domain` | ✓ | 站点主机名（也可以改传 `url`） |
-| `riskType` | | 默认 `slide` |
-| `maxAttempts` | | 默认 3，最多 10 |
-| `proxy`、`userAgent`、`pace` | | 同 reCAPTCHA |
-| `verifyEndpoint` | | 站点自身的校验，GeeTest 演示页风格的 GET |
+## 示例
 
 ```json
 {
@@ -27,24 +16,31 @@ description: 滑块拼图，可在浏览器中实时求解，也可只分析一�
 }
 ```
 
-### 如何找到缺口
+token 是一个 JSON 字符串，包含 `lot_number`、`captcha_output`、`pass_token` 和 `gen_time`，也就是站点后端发送给 GeeTest 的值。
 
-在拼图块边缘内外几个像素处采样其轮廓，然后沿背景图中所在的那一行滑动。缺口所在的位置，轮廓内侧一圈都比外侧暗。当最佳位置明显领先第二名时，直接以它为准；当两个位置很接近时（例如同一行有一个干扰缺口），由模型的 `box` 来判定。
+## 字段
 
-由于大多数情况下只靠扫描就能判定，滑块也可以用不支持 `box` 的模型。在 40 道存档题上，完全不用模型也是 40/40。
-
-## 离线：`geetest-v4-slider-analysis`
-
-输入一张拼图图片，输出滑动距离，不需要浏览器。它需要支持 `box` 的模型（Liquid API、Jev 或本地 `d1-2B`）。
-
-| 字段 | 必填 | |
+| 字段 | 必填 | 说明 |
 |---|:-:|---|
-| `image` | ✓ | base64 PNG 或 JPEG，data URL 或纯 base64 |
-| `dpr` | | 截图的设备像素比 |
-| `instructions` | | 覆盖发给模型的问题 |
+| `captchaId` | 是 | 32 位的 GeeTest v4 id |
+| `domain` | 是 | 站点主机名。也可以传 `url`，Captain 会取其中的主机名。 |
+| `verifyEndpoint` | | 站点自己的校验。Captain 按 GeeTest 演示的方式，用 `GET` 把 token 中的值作为查询参数发送。 |
+| `maxAttempts` | | 放弃前的最大拖动次数，1 到 10，默认 3 |
+| `riskType` | | GeeTest 的风险类型，默认 `slide` |
+| `proxy` | | 此任务使用的 HTTP 代理：`http://user:pass@host:port` |
+| `userAgent` | | 替换浏览器的 user agent |
+| `pace` | | 缩放鼠标和等待的延迟，最大 4，默认 1 |
 
-token 是以 CSS 像素表示的 `dx=…,dy=…`。
+## 如何找到缺口
 
-## 注意事项
+1. Captain 下载组件加载的背景图和拼图块，因此知道拼图块的准确形状。
+2. 它让拼图块的轮廓沿所在的行滑动。缺口就是轮廓内侧比外侧更暗的位置。
+3. 如果某个位置明显领先，就直接采用。如果两个位置接近，则由模型给出的边界框决定。
 
-- 求解器会通过代理再下载一次背景图和拼图块。代理不稳定时这次下载可能失败（基准测试中 50 次失败 2 次）。
+仅靠扫描就解出了全部 40 道存档题，因此不支持 `box` 的模型也能用于此服务，但仍需要配置一个模型。
+
+## 限制
+
+- 只支持滑块题，其他题型会以 `no_grid` 失败。
+- Captain 会通过任务的代理再下载一次图片，下载失败会结束任务。50 次基准测试中的两次失败都由此造成。
+- GeeTest 只接受几个像素以内的误差，偏差 6 px 的拖动会被拒绝。

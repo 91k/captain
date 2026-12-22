@@ -1,13 +1,13 @@
 ---
-title: captain
-description: A model-agnostic, multi-service captcha solving framework.
+title: Captain
+description: Solve captchas in real browsers through one HTTP API, with the decision model of your choice.
 template: splash
 hero:
-  tagline: Real browsers, one HTTP API, and a decision model that only has to answer "yes or no?" and "where?".
+  tagline: Post a task, get a token. Real browsers do the clicking, and a decision model only has to answer "yes or no?" and "where?".
   image:
-    file: ../../assets/banner.jpg
+    file: ../../assets/captcha-mark.svg
   actions:
-    - text: Quick start
+    - text: Solve your first captcha
       link: /start/quickstart/
       icon: right-arrow
     - text: View on GitHub
@@ -16,30 +16,24 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-You post a task. A pool of headful Chromium browsers opens the challenge, asks a vision model what it sees, clicks or drags like a person, and returns the token. Each captcha type is a plug-in service behind the same API, and the model is a setting, not a dependency.
+Captain is a research project that measures how far small decision models get on real captchas. Run it only against [systems you own or may test](/project/responsible-use/).
 
-<CardGrid stagger>
-	<Card title="Multi-service" icon="puzzle">
-		reCAPTCHA v2 and GeeTest v4 today. Each captcha is one folder with its own input schema.
-	</Card>
-	<Card title="Model-agnostic" icon="random">
-		Speaks OpenRouter's Decisions API, so any decision model served there can drive it. Liquid's API and a local open-weights server work too.
-	</Card>
-	<Card title="Built for concurrency" icon="rocket">
-		An async task queue feeds a pool of browsers. Every task can carry its own proxy.
-	</Card>
-	<Card title="Measured, not promised" icon="approve-check">
-		48/50 verified on reCAPTCHA v2 and 48/50 on GeeTest v4, checked by the target's own server.
-	</Card>
-</CardGrid>
+## What it solves
 
-## At a glance
-
-| Captcha | Service | Verified | Median | Model cost per solve |
+| Captcha | Service | Accepted by the server | Median | Model cost per 1,000 |
 |---|---|:-:|:-:|:-:|
-| reCAPTCHA v2 | `recaptcha-v2` | 48/50 | 15.9 s | $0.00005 |
-| GeeTest v4 slide | `geetest-v4-slider` | 48/50 | 12.3 s | $0.00003 |
+| reCAPTCHA v2 image grids | [`recaptcha-v2`](/captchas/recaptcha-v2/) | 48 of 50 | 15.9 s | $0.055 |
+| GeeTest v4 slide | [`geetest-v4-slider`](/captchas/geetest-v4-slider/) | 48 of 50 | 12.3 s | $0.027 |
 
-See [Benchmarks](/project/benchmarks/) for how these were measured and what they do not show.
+Both ran on public demo pages with `d1.3-ultra`. [Benchmarks](/project/benchmarks/) explains the setup and its limits.
+
+## Where to go
+
+<CardGrid>
+	<LinkCard title="Quick start" href="/start/quickstart/" description="Install, start the API and solve a demo captcha." />
+	<LinkCard title="How it works" href="/start/how-it-works/" description="What happens between the task and the token." />
+	<LinkCard title="Choose a model" href="/guides/models/" description="OpenRouter, Liquid's API, or open weights on your machine." />
+	<LinkCard title="API reference" href="/guides/api/" description="Endpoints, task fields, reasons and errors." />
+</CardGrid>

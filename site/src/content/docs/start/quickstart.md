@@ -1,40 +1,59 @@
 ---
 title: Quick start
-description: Run the API on your machine and solve a first captcha.
+description: Install Captain, start the API and solve a demo captcha.
 ---
 
-You need Node.js 22 or newer and an API key for a decision model. [OpenRouter](https://openrouter.ai) is the simplest way to get one, since it serves many decision models behind one key.
+This page runs Captain directly on your machine. To run it in a container instead, see [Docker](/start/docker/).
 
-## Install
+## 1. Install
 
-```sh
-git clone https://github.com/ichioda/captain
-cd captain
-npm install
-npx patchright install chromium
-npm run build
-```
-
-The second command downloads the Chromium build the solvers drive.
-
-## Start the API
+**macOS and Linux**
 
 ```sh
-export OPENROUTER_API_KEY=sk-or-...
-export CAPTAIN_MODEL_URL=https://openrouter.ai
-export CAPTAIN_MODEL=typesafe/jev-1.14
-npm run api
+curl -fsSL https://captain.udp.re/install.sh | sh
 ```
 
-The API listens on `http://127.0.0.1:8787`. Check it with:
+**Windows (PowerShell)**
+
+```powershell
+irm https://captain.udp.re/install.ps1 | iex
+```
+
+The installer needs no administrator rights. It downloads Captain and Chromium, and Node.js if you do not have version 22 or newer. Everything except the browser goes into `~/.captain`. It also adds the `captain` command to your `PATH`.
+
+Captain needs `openssl` to create a local certificate. macOS and most Linux systems have it. On Windows, the copy that ships with Git works, and the installer tells you if none is found.
+
+## 2. Add your model key
+
+Open `~/.captain/.env` and fill in your [OpenRouter](https://openrouter.ai) key:
+
+```ini
+OPENROUTER_API_KEY=sk-or-...
+CAPTAIN_MODEL_URL=https://openrouter.ai
+CAPTAIN_MODEL=liquid/d1.3
+```
+
+[Choose a model](/guides/models/) covers the other options.
+
+## 3. Start the API
+
+Open a new terminal and run:
+
+```sh
+captain start
+```
+
+In a second terminal, check that the server is up:
 
 ```sh
 curl -s http://127.0.0.1:8787/v1/health
 ```
 
-## Solve a captcha
+`model.configured` should be `true`. If it is `false`, the key for your model host is missing.
 
-Post a task. `?wait=60` makes the request block until the task finishes, for up to 60 seconds:
+## 4. Solve a captcha
+
+This task solves the slide puzzle on GeeTest's public demo. A browser window opens while it runs.
 
 ```sh
 curl -s -X POST 'http://127.0.0.1:8787/v1/tasks?wait=60' \
@@ -42,22 +61,40 @@ curl -s -X POST 'http://127.0.0.1:8787/v1/tasks?wait=60' \
   -d '{"type":"geetest-v4-slider","captchaId":"54088bb07d2df3c46b79f80300b0abbe","domain":"gt4.geetest.com"}'
 ```
 
-A finished task looks like this:
+`?wait=60` holds the request for up to 60 seconds. A finished task looks like this:
 
 ```json
 {
-  "id": "…",
+  "id": "tsk_…",
   "status": "success",
-  "token": "…",
+  "token": "{\"lot_number\":\"…\", …}",
   "estimatedCost": 0.00003,
   "latency": 12300
 }
 ```
 
-Without `?wait`, the call returns `202` right away. Poll `GET /v1/tasks/<id>` until `status` is no longer `pending`; the response tells you when to poll again in `pollAfterMs`.
+If the task is still running after 60 seconds, you get `"status": "pending"`. Poll it until the status changes:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/tasks/<id>
+```
+
+If `status` is `fail` or `error`, look up its `reason` in [Troubleshooting](/guides/troubleshooting/).
+
+## Update or remove Captain
+
+Captain checks for a new version when it starts and every 6 hours while it runs. It installs updates in the background and restarts once it has been idle for 10 minutes. Your settings and run records are kept.
+
+| Task | Command |
+|---|---|
+| Update now | `captain update` |
+| Turn automatic updates off or on | `captain autoupdate off`, `captain autoupdate on` |
+| Show the installed version | `captain version` |
+
+To remove Captain, delete `~/.captain` and take its `bin` folder out of your `PATH`.
 
 ## Next steps
 
-- [Run it in Docker](/start/docker/) to solve many captchas at once.
-- [Pick a model](/guides/models/), hosted or local.
-- Read the [API reference](/guides/api/).
+- [How it works](/start/how-it-works/): what happened between the task and the token.
+- [reCAPTCHA v2](/captchas/recaptcha-v2/) and [GeeTest v4 slide](/captchas/geetest-v4-slider/): the fields each captcha takes.
+- [Docker](/start/docker/): run several browsers at once.

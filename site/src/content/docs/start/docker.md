@@ -1,43 +1,89 @@
 ---
 title: Docker
-description: Run the API and a pool of browsers in a container.
+description: Run the API and its browsers in a container, and watch them work.
 ---
 
-The container runs headful Chromium under the Sway compositor, with a noVNC view so you can watch the browsers work. It is the setup the benchmarks used.
+The container holds the API, headful Chromium and a viewer that lets you watch the browsers. The 50-run benchmarks used this setup.
+
+## Install
+
+You need Docker with Compose 2.20.2 or newer. The installer script also needs Node.js 22 or newer, but no npm packages.
+
+1. Clone the repository.
+
+   ```sh
+   git clone https://github.com/ichioda/captain
+   cd captain
+   ```
+
+2. Create a file named `.env` in the repository root. Compose reads it, and Git ignores it.
+
+   ```ini
+   # Any long random string, for example from: openssl rand -hex 24
+   CAPTAIN_API_TOKEN=...
+
+   OPENROUTER_API_KEY=sk-or-...
+   CAPTAIN_MODEL_URL=https://openrouter.ai
+   CAPTAIN_MODEL=liquid/d1.3
+   ```
+
+   Without the two `CAPTAIN_MODEL` lines, the container uses `d1.3-ultra` on Liquid's API and needs `LIQUID_API_KEY`.
+
+3. Build and start the container.
+
+   ```sh
+   npm run install:service
+   ```
+
+   The installer checks your settings, builds the image and waits until the API is healthy. Without Node.js, run `docker compose up --build -d` instead.
+
+## Send a request
+
+The container always requires the API token:
 
 ```sh
-git clone https://github.com/ichioda/captain
-cd captain
-docker compose build
+curl -s http://127.0.0.1:8787/v1/stats -H "Authorization: Bearer <your token>"
 ```
 
-Start it with a model key and a token for the API:
-
-```sh
-export OPENROUTER_API_KEY=sk-or-...
-export CAPTAIN_MODEL_URL=https://openrouter.ai
-export CAPTAIN_MODEL=typesafe/jev-1.14
-export CAPTAIN_API_TOKEN=$(openssl rand -hex 24)
-docker compose up -d
-```
-
-| Port | What |
+| Address | What it is |
 |---|---|
-| `127.0.0.1:8787` | The HTTP API |
-| `127.0.0.1:6080` | noVNC: open http://127.0.0.1:6080/vnc.html to watch |
+| `http://127.0.0.1:8787` | The HTTP API |
+| `http://127.0.0.1:6080/vnc.html` | The viewer. It has no password. |
 
-Both ports bind to localhost only. With `CAPTAIN_API_TOKEN` set, every API request needs the header `Authorization: Bearer $CAPTAIN_API_TOKEN`.
+Both ports are published on localhost only. Read [Security](/guides/security/) before you change that.
 
-## Concurrency
+## Run more or fewer browsers
 
-`CAPTAIN_BROWSER_CONCURRENCY` sets how many browsers solve at once (the compose file defaults to 10). Each one is a full browser, so size it to the machine's memory and CPU. Extra tasks wait in the queue; a task that waits longer than `CAPTAIN_QUEUE_TIMEOUT_MS` (5 minutes) fails with `queue_timeout`.
+`CAPTAIN_BROWSER_CONCURRENCY` sets how many tasks solve at once. The compose file defaults to 10. Lower it if the machine runs short of memory or CPU. Other tasks wait in the queue, for up to 5 minutes.
 
-## A local model from Docker
+## Change other settings
 
-To use the open-weights model running on the host (see [Models](/guides/models/)), point the container at the host:
+Compose passes only these variables from `.env` to the container:
 
-```sh
-export CAPTAIN_MODEL_URL=http://host.docker.internal:8765
-export CAPTAIN_MODEL=d1-2B
-docker compose up -d
+- `CAPTAIN_MODEL_URL`, `CAPTAIN_MODEL`, `CAPTAIN_MODEL_TIMEOUT_MS`
+- `OPENROUTER_API_KEY`, `LIQUID_API_KEY`
+- `CAPTAIN_API_TOKEN`, `CAPTAIN_BROWSER_CONCURRENCY`
+
+To use any other setting from [Configuration](/guides/configuration/), add it under `environment` in `docker-compose.yml`.
+
+## Use a model on the host
+
+Start the [local model server](/guides/models/#run-open-weights-locally) on the host, then point the container at it:
+
+```ini
+CAPTAIN_MODEL_URL=http://host.docker.internal:8765
+CAPTAIN_MODEL=d1-2B
+CAPTAIN_MODEL_TIMEOUT_MS=60000
 ```
+
+On Linux, the container cannot reach a server that listens only on the host's `127.0.0.1`. The model server has no authentication, so if you bind it to another address, block outside access with a firewall.
+
+## Update, inspect and remove
+
+| Task | Command |
+|---|---|
+| Update | `git pull`, then `npm run install:service` |
+| Read the logs | `docker compose logs solver` |
+| Remove the container | `docker compose down` |
+
+Run records stay in `out/` on the host after the container is removed.

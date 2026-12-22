@@ -1,57 +1,68 @@
 ---
-title: Models
-description: Pick a decision model, hosted or local, and see which ones have been tested.
+title: Choose a model
+description: Connect Captain to OpenRouter, Liquid's API or open weights on your own machine.
 ---
 
-captain speaks [OpenRouter's Decisions API](https://openrouter.ai/docs/guides/features/decisions-v1), the open standard for decision models. A decision model does not write text: it answers typed questions in one forward pass. captain only asks two kinds:
+Captain needs a decision model that accepts images. Two variables select it:
 
-| Question | Example | Answer | Needed by |
+| Host | `CAPTAIN_MODEL_URL` | `CAPTAIN_MODEL`, for example | Key |
 |---|---|---|---|
-| `noul` (yes or no) | "Does this tile contain a bus?" | a probability from 0 to 1 | reCAPTCHA v2 |
-| `box` (where) | "Where is the hole in this image?" | a bounding box | optional for GeeTest |
+| OpenRouter | `https://openrouter.ai` | `liquid/d1.3` | `OPENROUTER_API_KEY` |
+| Liquid's API | `https://api.liquid.ai` | `d1.3-ultra` | `LIQUID_API_KEY` |
+| Your machine | `http://127.0.0.1:8765` | `d1-2B` | None |
 
-Any model that answers `noul` with images can drive every live service. `box` is optional: the GeeTest slider finds the hole by scanning the piece's outline and uses the box only to break close calls.
+If you are not sure, start with `liquid/d1.3` on OpenRouter. It solved 25 of 25 reCAPTCHA challenges at about $0.044 per 1,000. [Model results](/models/) compares the rest.
 
-## Choosing a backend
+## Which model works with which service
 
-Two environment variables pick the model:
+| Service | What the model must answer |
+|---|---|
+| `recaptcha-v2` | Yes or no questions (`noul`) |
+| `geetest-v4-slider` | Nothing in most cases. A `box` answer helps with close calls. |
+| `geetest-v4-slider-analysis` | Several boxes per question, which only Liquid's API returns |
 
-| Backend | `CAPTAIN_MODEL_URL` | `CAPTAIN_MODEL` | Key |
-|---|---|---|---|
-| OpenRouter | `https://openrouter.ai` | `typesafe/jev-1.14`, `liquid/d1.3-ultra`, ... | `OPENROUTER_API_KEY` |
-| Liquid API | `https://api.liquid.ai` | `d1.3-ultra`, `d1.3`, `d1.2` | `LIQUID_API_KEY` |
-| Local | `http://127.0.0.1:8765` | `d1-2B` | none |
+## Pin the model
 
-Liquid's own API keeps its native format. Every other host, local included, gets the Decisions API.
+Use an exact model id. Captain rejects ids that contain `latest` or start with `~`, because a benchmark must not change models halfway through.
 
-Model ids must be pinned: aliases such as `~typesafe/jev-latest` are rejected, because a benchmark must not change model halfway through.
-
-To list the decision models that accept images on OpenRouter:
+To list the decision models on OpenRouter that accept images:
 
 ```sh
 curl -s 'https://openrouter.ai/api/v1/models?output_modalities=decisions&input_modalities=image'
 ```
 
-## Tested models
+## Run open weights locally
 
-Which models have been tested, their success rates and their cost per 1,000 solves are on the [model compatibility](/models/) page.
+[`model/server.py`](https://github.com/ichioda/captain/blob/main/model/server.py) serves Liquid's `d1-2B` on your machine, so model calls are free. It needs Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
-## Provider differences
+1. Install and start the server.
 
-Decisions API providers do not all behave alike. captain handles the differences it has met so far:
+   ```sh
+   uv venv -p 3.12 model/.venv
+   VIRTUAL_ENV=model/.venv uv pip install -r model/requirements.txt
+   cd model && .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8765
+   ```
 
-- **Image size.** Jev rejects images under about 290 px on the short side, and reCAPTCHA tiles are about 100 px. The client scales every image up to at least 300 px before sending it to a Decisions API host.
-- **Boxes.** The Decisions API returns one box per question, and most providers do not serve `box` at all. When a provider rejects it, the GeeTest slider decides by its outline scan alone, and 4x4 reCAPTCHA grids use per-position yes/no questions instead of boxes.
-- **Refusals.** A question a model refuses comes back as unanswered and is treated that way.
+   On Windows, set `VIRTUAL_ENV` in your shell first and use `.venv\Scripts\uvicorn`.
 
-## Running the open weights locally
+2. Point Captain at it.
 
-[`model/server.py`](https://github.com/ichioda/captain/blob/main/model/server.py) serves Liquid's open-weights `d1-2B` behind the Decisions API, on your own machine:
+   ```ini
+   CAPTAIN_MODEL_URL=http://127.0.0.1:8765
+   CAPTAIN_MODEL=d1-2B
+   CAPTAIN_MODEL_TIMEOUT_MS=60000
+   ```
 
-```sh
-uv venv -p 3.12 model/.venv
-VIRTUAL_ENV=model/.venv uv pip install -r model/requirements.txt
-cd model && .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8765
-```
+The first request loads the model, and downloads 3.6 GB of weights if you do not have them yet. It can time out, so send it again once the download finishes. After that, a call takes about 1 second on an Apple M3 Pro. The server handles one call at a time.
 
-It takes about 1.3 s per image on an Apple M3 Pro and runs one request at a time, so local calls are free but serial. The weights (3.6 GB) download from Hugging Face on first use and are licensed under the LFM Open License v1.0. The server has no authentication: keep it on localhost.
+`d1-2B` has been tested on GeeTest but not on reCAPTCHA. Its weights use the LFM Open License v1.0. The server has no authentication, so keep it on localhost.
+
+## Use another host
+
+Any other URL is treated as a server that speaks [OpenRouter's Decisions API](https://openrouter.ai/docs/guides/features/decisions-v1). Captain sends `POST /api/v1/decisions` without a key.
+
+On every Decisions API host, Captain:
+
+- scales images up to at least 300 px on the short side, because some models reject smaller ones
+- asks about 4x4 reCAPTCHA grids tile by tile, because the API returns one box per question
+- treats a question the model refuses as unanswered
