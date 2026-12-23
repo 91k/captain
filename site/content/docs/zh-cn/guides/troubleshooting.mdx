@@ -1,0 +1,70 @@
+---
+title: 故障排查
+description: 每个失败原因的含义和处理方法。
+---
+
+先看任务的 `reason`，再打开运行记录查看详情：
+
+```sh
+curl -s http://127.0.0.1:8787/v1/runs/<id>
+```
+
+先看 `detail.error`，再看 `detail.rounds`（reCAPTCHA）或 `detail.attempts`（GeeTest）。记录可通过 API 读取 10 分钟，之后仍保留在 `out/` 中。
+
+## 求解失败
+
+这些任务的状态是 `fail`。
+
+| 原因 | 发生了什么 | 处理方法 |
+|---|---|---|
+| `rounds_exhausted` | 轮数或拖动次数已用完 | 换用[更强的模型](/zh-cn/models/)，或调高 `maxRounds` 或 `maxAttempts` |
+| `grid_stalled` | 网格不再响应 | 重新提交任务。如果反复出现，请检查代理速度。 |
+| `blocked` | 验证码拒绝出题 | 停下来等待。继续从同一地址尝试会让情况更糟。 |
+| `no_grid` | 没有出现图片网格，或 GeeTest 给出的不是滑块题 | 观看浏览器，确认出现了什么题目 |
+| `slide_no_target` | 图片分析没有找到拼图块或缺口 | 检查图片，并确认使用的是 [Liquid API](/zh-cn/captchas/slide-analysis/) |
+| `verify_rejected` | 目标站点拒绝了 token | 确认 `siteKey` 或 `captchaId` 属于该站点 |
+
+## 求解之外的问题
+
+这些任务的状态是 `error`。
+
+| 原因 | 发生了什么 | 处理方法 |
+|---|---|---|
+| `model_unavailable` | 模型服务的每次尝试都失败 | 在 `detail.error` 中查看其响应。如果提示没有密钥，请在面板的 Models 页面添加。模型较慢时，调高 `CAPTAIN_MODEL_TIMEOUT_MS`。 |
+| `widget_unavailable` | 验证码没有加载，或 token 丢失 | 查看 `detail.error`。如果显示 `Executable doesn't exist`，请运行 `npx patchright install chromium`。否则检查 `domain`、site key 和代理。 |
+| `proxy_unreachable` | Captain 的本地代理没有启动 | 确认 `PATH` 中有 `openssl` |
+| `queue_timeout` | 任务等待浏览器超过 5 分钟 | 减少任务，或调高 `CAPTAIN_BROWSER_CONCURRENCY` |
+| `verify_failed` | 无法访问 GeeTest 的 `verifyEndpoint` | 检查 URL |
+| `cancelled` | 任务被取消，或服务已关闭 | |
+| `internal` | 其他问题，包括缺少模型密钥或模型 id 未固定版本 | 查看 `detail.error` |
+
+## API 没有正常响应
+
+| 现象 | 原因 |
+|---|---|
+| 启动时提示 `CAPTAIN_API_TOKEN is required` | API 监听非回环地址，但没有设置令牌 |
+| `401 unauthorized` | 缺少 `Authorization: Bearer <token>` 请求头，或令牌错误 |
+| 查询任务返回 `404 not_found` | id 错误，或服务已重启。任务只保存在内存中。 |
+| `410 gone` | 任务已完成超过 10 分钟 |
+
+## 安装程序或 `captain start` 停止
+
+| 提示 | 处理方法 |
+|---|---|
+| Docker 未安装 | 安装 [Docker](https://docs.docker.com/get-started/get-docker/)，然后重新运行命令 |
+| Docker 已安装但未运行 | 打开 Docker Desktop，Linux 上运行 `sudo systemctl start docker` |
+| 当前用户不能使用 Docker | 运行 `sudo usermod -aG docker $USER`，然后注销并重新登录 |
+| `ports are not available` 或 `port is already allocated` | 端口 8787 或 6080 被占用。在 `~/.captain/.env` 中设置 `CAPTAIN_API_PORT` 或 `CAPTAIN_NOVNC_PORT`。 |
+| Captain 已在运行 | 运行 `docker stop captain-app` |
+
+## 观看浏览器
+
+请打开 `http://127.0.0.1:6080/vnc.html`。如果不用 Docker、直接从源码运行，则会在屏幕上打开窗口。
+
+设置 `CAPTAIN_SCREENSHOTS_DIR` 可以保存 reCAPTCHA 每一轮的图片。设置 `CAPTAIN_RECORD_DIR` 可以录制完整的 trace 和视频。
+
+<Callout type="warn">
+
+trace 包含完整的 token，请勿分享。
+
+</Callout>

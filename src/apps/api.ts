@@ -13,10 +13,14 @@
 //     or writes either of them
 
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { config } from '../core/config.js';
 import type { Service } from '../core/contract.js';
 import { createApp } from '../core/http.js';
+import { targetFor } from '../core/model/providers.js';
+import { createPanel } from '../core/panel.js';
+import { openSettings } from '../core/settings.js';
 import { createTaskStore } from '../core/tasks.js';
 import { services } from '../services/index.js';
 
@@ -46,30 +50,58 @@ function main(): void {
     process.exit(0);
   }
 
-  const requireAuth = !LOOPBACK_HOSTS.includes(config.apiHost);
-  if (requireAuth && !config.apiToken) {
+  const requireAuth = !LOOPBACK_HOSTS.includes(config.publishedHost || config.apiHost);
+  const settings = openSettings(config.settingsFile);
+  if (requireAuth && !config.apiToken && settings.read().keys.length === 0) {
     process.stderr.write(
       'error: CAPTAIN_API_TOKEN is required when the API host is not a loopback address\n'
     );
     process.exit(1);
   }
 
-  const store = createTaskStore({ services, recordPathFor });
+  if (!settings.read().admin) {
+    const { username, password } = settings.resetCredentials();
+    process.stdout.write(`panel sign-in, shown once:\n  username  ${username}\n  password  ${password}\n`);
+  }
+
+  const recordFiles = services.map(recordPathFor);
+  const store = createTaskStore({
+    services,
+    recordPathFor,
+    modelFor: (service) => targetFor(settings, service.id),
+    // Every browser service takes an optional proxy.
+    withDefaults(service, input) {
+      const { enabled, url } = settings.read().proxy;
+      const own = (input as { proxy?: unknown }).proxy !== undefined;
+      return enabled && url && service.requires.browser && !own ? { ...(input as object), proxy: url } : input;
+    }
+  });
   const app = createApp({
     services,
     store,
     token: config.apiToken,
     requireAuth,
-    statsFiles: [
-      path.join(config.solveOutDir, 'runs.jsonl'),
-      path.join(config.outDir, 'slide', 'runs.jsonl')
-    ]
+    settings,
+    statsFiles: [...recordFiles, path.join(config.outDir, 'slide', 'runs.jsonl')],
+    panel: createPanel({
+      settings,
+      store,
+      services,
+      recordFiles,
+      assetsDir: fileURLToPath(new URL('../panel', import.meta.url)),
+      keysAlwaysRequired: requireAuth
+    })
   });
 
   const server = serve(
     { fetch: app.fetch, hostname: config.apiHost, port: config.apiPort },
     (info) => {
-      process.stdout.write('captain api listening on http://' + info.address + ':' + info.port + '\n');
+      const address = config.publishedHost || info.address;
+      const port = config.publishedPort || info.port;
+      const host = address.includes(':') ? '[' + address + ']' : address;
+      process.stdout.write('captain api listening on http://' + host + ':' + port + '\n');
+      const local = address === '0.0.0.0' || address === '::' ? '127.0.0.1' : host;
+      process.stdout.write('panel: http://' + local + ':' + port + '/panel/\n');
     }
   );
 

@@ -23,14 +23,18 @@ const run = (command, args, cwd, shell) => {
 
 rmSync(path.join(root, 'dist'), { recursive: true, force: true });
 run('npm run build', [], root, true);
+run('npm run build:panel', [], root, true);
 rmSync(release, { recursive: true, force: true });
 const stage = path.join(release, 'stage');
 mkdirSync(path.join(stage, 'scripts'), { recursive: true });
 cpSync(path.join(root, 'dist'), path.join(stage, 'dist'), { recursive: true, filter: (file) => !file.endsWith('.test.js') });
 for (const file of ['package.json', 'package-lock.json', 'LICENSE', 'scripts/captain.mjs']) copyFileSync(path.join(root, file), path.join(stage, file));
+copyFileSync(path.join(root, 'docker/Dockerfile'), path.join(stage, 'Dockerfile'));
+// Windows checkouts may hold CRLF, which a shell in the container cannot run.
+writeFileSync(path.join(stage, 'entrypoint.sh'), readFileSync(path.join(root, 'entrypoint.sh'), 'utf8').replaceAll('\r\n', '\n'));
 const name = `captain-${version}.tgz`;
 const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
-run(tar, ['-czf', '../' + name, 'dist', 'scripts', 'package.json', 'package-lock.json', 'LICENSE'], stage);
+run(tar, ['-czf', '../' + name, 'dist', 'scripts', 'package.json', 'package-lock.json', 'LICENSE', 'Dockerfile', 'entrypoint.sh'], stage);
 rmSync(stage, { recursive: true });
 copyFileSync(path.join(root, 'scripts/captain.mjs'), path.join(release, 'captain.mjs'));
 const sha256 = createHash('sha256').update(readFileSync(path.join(release, name))).digest('hex');

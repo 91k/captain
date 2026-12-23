@@ -1,17 +1,33 @@
 {
-  "name": "site",
-  "type": "module",
+  "name": "captain-docs",
   "version": "0.0.1",
+  "private": true,
   "scripts": {
-    "dev": "astro dev",
-    "start": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview",
-    "astro": "astro"
+    "dev": "next dev",
+    "build": "next build",
+    "preview": "serve out",
+    "types:check": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.43.3",
-    "astro": "^7.3.6",
-    "sharp": "^0.35.3"
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/gabarito": "^5.3.1",
+    "@fumadocs/language": "^0.2.23",
+    "fumadocs-core": "17.0.4",
+    "fumadocs-mdx": "16.1.6",
+    "fumadocs-ui": "17.0.4",
+    "next": "16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "serve": "^14.2.8",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
   }
 }

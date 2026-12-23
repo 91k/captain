@@ -1,0 +1,80 @@
+---
+title: Choose a model
+description: Connect Captain to OpenRouter, Liquid's API or open weights on your own machine.
+---
+
+Captain needs a decision model that accepts images.
+
+## In the panel
+
+1. On the **Models** page, save a key for OpenRouter or Liquid, or the address of your own server. Captain checks the key with the provider before it saves it.
+2. Pick the default model. The list comes from the provider and shows only decision models that read images. To use an id that is not listed, type it in full.
+3. To use another model for one captcha type, pick it on the **Challenges** page.
+
+Changes apply to new tasks, without a restart. The run record shows which model each task used.
+
+## With environment variables
+
+What you save in the panel wins over these:
+
+| Host | `CAPTAIN_MODEL_URL` | `CAPTAIN_MODEL`, for example | Key |
+|---|---|---|---|
+| OpenRouter | `https://openrouter.ai` | `liquid/d1.3` | `OPENROUTER_API_KEY` |
+| Liquid's API | `https://api.liquid.ai` | `d1.3-ultra` | `LIQUID_API_KEY` |
+| Your machine | `http://127.0.0.1:8765` | `d1-2B` | None |
+
+If you are not sure, start with `liquid/d1.3` on OpenRouter. It solved 25 of 25 reCAPTCHA challenges at about $0.044 per 1,000. [Model results](/models/) compares the rest.
+
+## Which model works with which service
+
+| Service | What the model must answer |
+|---|---|
+| `recaptcha-v2` | Yes or no questions (`noul`) |
+| `geetest-v4-slider` | Nothing in most cases. A `box` answer helps with close calls. |
+| `geetest-v4-slider-analysis` | Several boxes per question, which only Liquid's API returns |
+
+## Pin the model
+
+Use an exact model id. Captain rejects ids that contain `latest` or start with `~`, because a benchmark must not change models halfway through.
+
+To list the decision models on OpenRouter that accept images:
+
+```sh
+curl -s 'https://openrouter.ai/api/v1/models?output_modalities=decisions&input_modalities=image'
+```
+
+## Run open weights locally
+
+[`model/server.py`](https://github.com/ichioda/captain/blob/main/model/server.py) serves Liquid's `d1-2B` on your machine, so model calls are free. It needs Python 3.12 and [uv](https://docs.astral.sh/uv/).
+
+1. Install and start the server.
+
+   ```sh
+   uv venv -p 3.12 model/.venv
+   VIRTUAL_ENV=model/.venv uv pip install -r model/requirements.txt
+   cd model && .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8765
+   ```
+
+   On Windows, set `VIRTUAL_ENV` in your shell first and use `.venv\Scripts\uvicorn`.
+
+2. Point Captain at it.
+
+   ```ini
+   CAPTAIN_MODEL_URL=http://127.0.0.1:8765
+   CAPTAIN_MODEL=d1-2B
+   CAPTAIN_MODEL_TIMEOUT_MS=60000
+   ```
+
+The first request loads the model, and downloads 3.6 GB of weights if you do not have them yet. It can time out, so send it again once the download finishes. After that, a call takes about 1 second on an Apple M3 Pro. The server handles one call at a time.
+
+`d1-2B` has been tested on GeeTest but not on reCAPTCHA. Its weights use the LFM Open License v1.0. The server has no authentication, so keep it on localhost.
+
+## Use another host
+
+Any other URL is treated as a server that speaks [OpenRouter's Decisions API](https://openrouter.ai/docs/guides/features/decisions-v1). Captain sends `POST /api/v1/decisions`, with a key only if you save one on the Models page. The model list loads if the server answers `GET /api/v1/models`.
+
+On every Decisions API host, Captain:
+
+- scales images up to at least 300 px on the short side, because some models reject smaller ones
+- asks about 4x4 reCAPTCHA grids tile by tile, because the API returns one box per question
+- treats a question the model refuses as unanswered

@@ -17,6 +17,8 @@ export type ErrorCode =
   | 'unauthorized'
   | 'not_found'
   | 'gone'
+  | 'service_disabled'
+  | 'rate_limited'
   | 'conflict'
   | 'queue_timeout'
   | 'model_unavailable'

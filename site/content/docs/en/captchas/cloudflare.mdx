@@ -1,0 +1,39 @@
+---
+icon: cloudflare
+title: Cloudflare clearance
+description: Task fields and limits for the cloudflare service.
+---
+
+The `cloudflare` service opens a Cloudflare-protected page in a browser and returns its `cf_clearance` cookie value as the token. It uses no model.
+
+## Example
+
+```json
+{
+  "type": "cloudflare",
+  "url": "https://example.com/protected",
+  "proxy": "http://user:pass@proxy.example:10001"
+}
+```
+
+## Fields
+
+| Field | Required | Description |
+|---|:-:|---|
+| `url` | Yes | The Cloudflare-protected page to open |
+| `proxy` | | An HTTP proxy for this task: `http://user:pass@host:port` |
+| `useProxy` | | Set to `false` to ignore `proxy` |
+| `userAgent` | | Replaces the browser's user agent |
+| `encPage` | | Base64 HTML of a challenge page. Captain uses it only to compare Ray IDs; it is never injected into the browser. |
+
+## How it solves
+
+1. Chromium opens `url` fresh, so Cloudflare's own script starts the challenge in that browser.
+2. Captain watches for the `cf_clearance` cookie. If a Turnstile checkbox is shown, it clicks it like a person and retries when the widget goes idle.
+3. The token is the `cf_clearance` value. Send it with the same proxy exit IP and the same user agent the browser used; Cloudflare binds clearance to both.
+
+## Limits
+
+- If Cloudflare shows a challenge but never issues clearance, the task fails with `blocked`.
+- If the page shows no recognisable Cloudflare challenge, the task ends with `widget_unavailable`.
+- The token is a cookie value, not a Turnstile response token.

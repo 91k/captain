@@ -1,0 +1,39 @@
+---
+icon: cloudflare
+title: Cloudflare 清除
+description: cloudflare 服务的任务字段和限制。
+---
+
+`cloudflare` 服务在浏览器中打开受 Cloudflare 保护的页面，并把 `cf_clearance` cookie 的值作为 token 返回。它不使用模型。
+
+## 示例
+
+```json
+{
+  "type": "cloudflare",
+  "url": "https://example.com/protected",
+  "proxy": "http://user:pass@proxy.example:10001"
+}
+```
+
+## 字段
+
+| 字段 | 必填 | 说明 |
+|---|:-:|---|
+| `url` | 是 | 要打开的 Cloudflare 保护页面 |
+| `proxy` | | 此任务使用的 HTTP 代理：`http://user:pass@host:port` |
+| `useProxy` | | 设为 `false` 时忽略 `proxy` |
+| `userAgent` | | 替换浏览器的 user agent |
+| `encPage` | | 挑战页面的 base64 HTML。Captain 只用于比较 Ray ID，不会注入浏览器。 |
+
+## 求解方式
+
+1. Chromium 重新打开 `url`，让 Cloudflare 自己的脚本在该浏览器中发起挑战。
+2. Captain 监听 `cf_clearance` cookie。如果出现 Turnstile 复选框，它会像人一样点击，并在组件进入空闲后重试。
+3. token 是 `cf_clearance` 的值。发送时应使用与浏览器相同的代理出口 IP 和 user agent；Cloudflare 会把清除状态绑定到这两者。
+
+## 限制
+
+- 如果 Cloudflare 给出了挑战但始终没有发放清除 cookie，任务会以 `blocked` 失败。
+- 如果页面没有可识别的 Cloudflare 挑战，任务会以 `widget_unavailable` 结束。
+- token 是 cookie 的值，不是 Turnstile 响应 token。

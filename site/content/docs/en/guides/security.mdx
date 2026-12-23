@@ -1,0 +1,50 @@
+---
+title: Security
+description: What protects the API, what does not, and what to check before you expose it.
+---
+
+Captain is built to run on one machine for one user. By default, the API and the viewer are reachable only from that machine. Keep it that way unless you have worked through this page.
+
+## The API token
+
+| Where the API listens | Token |
+|---|---|
+| `127.0.0.1`, `::1` or `localhost` | **Not checked**, even if `CAPTAIN_API_TOKEN` is set |
+| Any other address, and Docker Compose | Required. The server does not start without one. |
+
+The installer publishes the container on `127.0.0.1` and gives it its own Docker network, so the first row applies to it.
+
+When the token is required, every request except `GET /v1/health` needs `Authorization: Bearer <token>`.
+
+If a reverse proxy on the same machine forwards to a loopback address, Captain does not check the token. Either let the proxy authenticate requests, or set `CAPTAIN_API_HOST` to a non-loopback address.
+
+## Known gaps
+
+- **Callers can make the server send requests.** `/v1/verify` and the URL fields of a task, such as `verifyEndpoint` and `proxy`, accept any URL, including addresses on your internal network. Give the token only to people you trust with that network.
+- **Run records and errors can show internals.** Records are redacted when they are written to disk, but `GET /v1/runs/:id` returns the copy in memory without that step. Error text can include file paths or URLs.
+- **The viewer has no password.** Anyone who can reach port 6080 can watch and control the browsers. It is published on `127.0.0.1` only. To turn it off, set `CAPTAIN_NOVNC` to `0` in `~/.captain/.env`, or under `environment` in `docker-compose.yml`.
+- **There is no rate limit and no separation between users.** One token opens everything.
+
+## Automatic updates
+
+The `captain` command downloads and runs new versions from `captain.udp.re` without asking. Checksums catch damaged downloads, but the packages are not signed, so you are trusting that site. To review versions yourself, run `captain autoupdate off`.
+
+## Before you expose the API
+
+1. Set a long random `CAPTAIN_API_TOKEN`.
+2. Put a reverse proxy with TLS and rate limits in front of port 8787.
+3. Keep port 6080 on localhost, or turn the viewer off.
+4. Block outgoing traffic from the container to your private network and to cloud metadata addresses such as `169.254.169.254`.
+
+## What is stored
+
+| Data | Where it goes |
+|---|---|
+| Model keys | `out/panel.json` as plain text if you save them in the panel. Keys from the environment are not written to disk. |
+| The API token | Read from the environment. Captain does not write it to disk. |
+| Captcha tokens | In memory until the task expires. Records hold only the length and a hash prefix. |
+| Run records | `out/`, including the target's hostname and site key |
+| Certificates for the local page | `out/certs/`, with their private keys |
+| Traces and videos | Only if you set `CAPTAIN_RECORD_DIR`. **They contain full tokens.** |
+
+`out/` and `.env` are ignored by Git.

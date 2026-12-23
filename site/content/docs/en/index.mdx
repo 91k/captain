@@ -1,0 +1,71 @@
+---
+title: Captain
+description: 'A scalable, modular and open-source captcha solving service: one HTTP API for reCAPTCHA v2, GeeTest v4 and Cloudflare challenges.'
+---
+
+## Install
+
+**macOS and Linux**
+
+```sh
+curl -fsSL https://captain.udp.re/install.sh | sh
+```
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://captain.udp.re/install.ps1 | iex
+```
+
+[Docker](https://docs.docker.com/get-started/get-docker/) has to be running. Then open a new terminal, run `captain start`, and follow the [quick start](/start/quickstart/) to solve your first captcha.
+
+## Web panel
+
+See results and costs, read every run, pick a model for each captcha and manage keys and proxies. The screenshots show sample data. [More about the panel](/guides/panel/)
+
+<div className="shots">
+<div>
+	<img className="shot dark:hidden" src="/panel/overview-light.webp" alt="Overview page with the success count, runs over time and success by captcha" width="1920" height="1200" />
+	<img className="shot hidden dark:block" src="/panel/overview-dark.webp" alt="Overview page with the success count, runs over time and success by captcha" width="1920" height="1200" />
+</div>
+<div>
+	<img className="shot dark:hidden" src="/panel/logs-light.webp" alt="Logs page with one row per run" width="1920" height="1200" />
+	<img className="shot hidden dark:block" src="/panel/logs-dark.webp" alt="Logs page with one row per run" width="1920" height="1200" />
+</div>
+<div>
+	<img className="shot dark:hidden" src="/panel/challenges-light.webp" alt="Challenges page with a switch and a model for each captcha type" width="1920" height="1200" />
+	<img className="shot hidden dark:block" src="/panel/challenges-dark.webp" alt="Challenges page with a switch and a model for each captcha type" width="1920" height="1200" />
+</div>
+<div>
+	<img className="shot dark:hidden" src="/panel/models-light.webp" alt="Models page with the default model and a key field for each provider" width="1920" height="1200" />
+	<img className="shot hidden dark:block" src="/panel/models-dark.webp" alt="Models page with the default model and a key field for each provider" width="1920" height="1200" />
+</div>
+</div>
+
+## Why Captain
+
+- **Many challenges, one API.** Every captcha type uses the same endpoint, queue and result format. Only the task fields differ.
+- **Built to scale.** One setting controls how many captchas are solved at once. Tasks beyond that wait in a queue, and each one gets its own browser session and can use its own proxy.
+- **Modular.** Each captcha is a separate module behind one small interface. Turn off the ones you do not need, or add your own.
+- **Configurable.** Pick a model for each captcha, set proxies and create API keys in the panel, without a restart. Concurrency, timeouts and solver settings are environment variables.
+- **Measurable.** Every run is logged with its result, reason, duration and model cost.
+- **Yours to run.** Captain is self-hosted and licensed under Apache-2.0.
+
+## Supported challenges
+
+| Captcha | Service | Accepted by the server | Median | Model cost per 1,000 |
+|---|---|:-:|:-:|:-:|
+| <img src="/logos/recaptcha.svg" alt="" width="20" height="20" /> reCAPTCHA v2 image grids | [`recaptcha-v2`](/captchas/recaptcha-v2/) | 48 of 50 | 15.9 s | $0.055 |
+| <img src="/logos/geetest.png" alt="" width="20" height="20" /> GeeTest v4 slide | [`geetest-v4-slider`](/captchas/geetest-v4-slider/) | 48 of 50 | 12.3 s | $0.027 |
+| <img src="/logos/cloudflare.svg" alt="" width="20" height="20" /> Cloudflare challenge | [`cloudflare`](/captchas/cloudflare/) | 3 of 3 | 9.8 s | No model |
+
+reCAPTCHA and GeeTest ran on public demo pages with `d1.3-ultra`. [Benchmarks](/project/benchmarks/) explains the setup and its limits. Cloudflare is only a first check: three tasks in a row on one public demo page, without a proxy.
+
+## Where to go
+
+<Cards>
+	<Card title="Quick start" href="/start/quickstart/" description="Install, start the API and solve a demo captcha." />
+	<Card title="How it works" href="/start/how-it-works/" description="What happens between the task and the token." />
+	<Card title="Choose a model" href="/guides/models/" description="OpenRouter, Liquid's API, or open weights on your machine." />
+	<Card title="API reference" href="/guides/api/" description="Endpoints, task fields, reasons and errors." />
+</Cards>

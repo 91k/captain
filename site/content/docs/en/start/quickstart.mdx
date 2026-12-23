@@ -1,0 +1,91 @@
+---
+title: Quick start
+description: Install Captain, start the API and solve a demo captcha.
+---
+
+The installer runs Captain in Docker, with its browsers inside the container. You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) on Windows and macOS, or [Docker Engine](https://docs.docker.com/engine/install/) on Linux, and it has to be running.
+
+## 1. Install
+
+**macOS and Linux**
+
+```sh
+curl -fsSL https://captain.udp.re/install.sh | sh
+```
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://captain.udp.re/install.ps1 | iex
+```
+
+The installer needs no administrator rights of its own. It downloads Captain into `~/.captain`, builds a Docker image of about 3 GB, which takes a few minutes, and adds the `captain` command to your `PATH`. That command runs on Node.js, which is downloaded if you do not have version 22 or newer.
+
+## 2. Start Captain
+
+Open a new terminal and run:
+
+```sh
+captain start
+```
+
+## 3. Add your model key
+
+Open the [web panel](/guides/panel/) at http://127.0.0.1:8787/panel/ and sign in with the username and password the installer showed you.
+
+On the **Models** page, save your [OpenRouter](https://openrouter.ai/settings/keys) key. The models load by themselves, and `liquid/d1.3` is the default. [Choose a model](/guides/models/) covers the other options.
+
+To check that Captain is ready, run this in a second terminal. `model.configured` should be `true`:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/health
+```
+
+## 4. Solve a captcha
+
+This task solves the slide puzzle on GeeTest's public demo. You can watch the browser at http://127.0.0.1:6080/vnc.html while it runs.
+
+```sh
+curl -s -X POST 'http://127.0.0.1:8787/v1/tasks?wait=60' \
+  -H 'content-type: application/json' \
+  -d '{"type":"geetest-v4-slider","captchaId":"54088bb07d2df3c46b79f80300b0abbe","domain":"gt4.geetest.com"}'
+```
+
+`?wait=60` holds the request for up to 60 seconds. A finished task looks like this:
+
+```json
+{
+  "id": "tsk_…",
+  "status": "success",
+  "token": "{\"lot_number\":\"…\", …}",
+  "estimatedCost": 0.00003,
+  "latency": 12300
+}
+```
+
+If the task is still running after 60 seconds, you get `"status": "pending"`. Poll it until the status changes:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/tasks/<id>
+```
+
+If `status` is `fail` or `error`, look up its `reason` in [Troubleshooting](/guides/troubleshooting/).
+
+## Update or remove Captain
+
+Captain checks for a new version when it starts and every 6 hours while it runs. It installs updates in the background and restarts once it has been idle for 10 minutes. Your settings and run records are kept.
+
+| Task | Command |
+|---|---|
+| Update now | `captain update` |
+| Turn automatic updates off or on | `captain autoupdate off`, `captain autoupdate on` |
+| Set a new panel password | `captain password` |
+| Show the installed version | `captain version` |
+
+Each update builds a new image, so it takes a few minutes. To remove Captain, delete its `captain-app` images in Docker and the `~/.captain` folder, and take `~/.captain/bin` out of your `PATH`.
+
+## Next steps
+
+- [How it works](/start/how-it-works/): what happened between the task and the token.
+- [reCAPTCHA v2](/captchas/recaptcha-v2/) and [GeeTest v4 slide](/captchas/geetest-v4-slider/): the fields each captcha takes.
+- [Docker Compose](/start/docker/): build the container from source.

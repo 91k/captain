@@ -1,0 +1,80 @@
+---
+title: 配置
+description: 所有环境变量及其默认值。
+---
+
+Captain 在启动时从环境变量读取配置，修改后需要重启。使用安装程序时，请写入 `~/.captain/.env`。此时 `CAPTAIN_API_HOST` 和 `CAPTAIN_API_PORT` 决定 Docker 在哪里发布 API，输出目录、设置文件和浏览器参数在容器内是固定的。[Docker Compose](/zh-cn/start/docker/#修改其他配置) 会改变部分默认值，并且只传递少数变量。
+
+<div className="config-tables">
+
+## 模型
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `CAPTAIN_MODEL_URL` | `https://api.liquid.ai` | 模型服务地址，面板中的选择优先，见[选择模型](/zh-cn/guides/models/) |
+| `CAPTAIN_MODEL` | `d1.2` | 准确的模型 id，安装程序使用 OpenRouter 的 `liquid/d1.3`，Compose 使用 `d1.3-ultra` |
+| `OPENROUTER_API_KEY` | | 使用 openrouter.ai 时必填 |
+| `LIQUID_API_KEY` | | 使用 api.liquid.ai 时必填 |
+| `CAPTAIN_MODEL_TIMEOUT_MS` | `5000` | 单次尝试的时间上限 |
+| `CAPTAIN_MODEL_RETRY_ATTEMPTS` | `3` | 每次调用的尝试次数，包含第一次 |
+
+## API 和队列
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `CAPTAIN_API_HOST` | `127.0.0.1` | 监听地址 |
+| `CAPTAIN_API_PORT` | `8787` | 监听端口 |
+| `CAPTAIN_API_TOKEN` | | 监听非回环地址时必填，监听回环地址时忽略 |
+| `CAPTAIN_BROWSER_CONCURRENCY` | `1` | 同时运行的浏览器任务数，Compose 使用 10 |
+| `CAPTAIN_ANALYZE_CONCURRENCY` | `2` | 同时运行的滑块图片分析数 |
+| `CAPTAIN_QUEUE_TIMEOUT_MS` | `300000` | 任务在队列中的最长等待时间 |
+| `CAPTAIN_TASK_RETENTION_MS` | `600000` | 已完成任务的保留时间 |
+
+## 浏览器
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `CAPTAIN_HEADLESS` | `false` | 隐藏浏览器窗口。基准测试时窗口可见。 |
+| `CAPTAIN_VIEWPORT_W`、`CAPTAIN_VIEWPORT_H` | `1280`、`800` | 窗口大小 |
+| `CAPTAIN_BROWSER_ARGS` | | 额外的 Chromium 参数，用空格分隔 |
+| `CAPTAIN_WIDGET_TIMEOUT_MS` | `15000` | 验证码加载的时间上限 |
+| `CAPTAIN_WIDGET_RETRIES` | `2` | 使用代理的任务额外尝试加载的次数，每次使用该代理的下一个端口号 |
+
+## reCAPTCHA
+
+这些变量对 GeeTest 无效。
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `CAPTAIN_MAX_ROUNDS` | `8` | 每个任务的轮数，任务可用 `maxRounds` 覆盖 |
+| `CAPTAIN_PACE` | `0.05` | 缩放鼠标和等待的延迟，任务可用 `pace` 覆盖 |
+| `CAPTAIN_THRESHOLD` | `0.5` | 点击方格所需的概率 |
+| `CAPTAIN_MODEL_BAND_LOW`、`CAPTAIN_MODEL_BAND_HIGH` | `0.35`、`0.65` | 概率在两者之间的方格会再问一次 |
+| `CAPTAIN_RELOAD_UNCERTAIN` | `true` | 方格仍不确定时换一道新题 |
+| `CAPTAIN_RELOAD_MULTICAPTCHA` | `true` | 遇到 4x4 多图题时换题，每个任务最多两次 |
+| `CAPTAIN_METHOD` | `positional` | 3x3 网格的提问方式 |
+| `CAPTAIN_METHOD_4X4` | `boxes` | 4x4 网格的提问方式，在 Decisions API 服务上 `boxes` 会变为 `positional` |
+| `CAPTAIN_BOX_PAD`、`CAPTAIN_MIN_OVERLAP` | `0.1`、`0.05` | 使用 `boxes` 时，边界框的扩展幅度和须覆盖方格的比例，均以方格为单位 |
+
+[`src/core/config.ts`](https://github.com/ichioda/captain/blob/main/src/core/config.ts) 中还有少量时间和调优参数，并附有相应的测量依据。
+
+## 文件
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `CAPTAIN_SETTINGS_FILE` | `<out dir>/panel.json` | [Web 面板](/zh-cn/guides/panel/)修改的设置和登录信息 |
+| `CAPTAIN_OUT_DIR` | `./out` | GeeTest 运行记录，每个服务一个文件夹 |
+| `CAPTAIN_SOLVE_OUT_DIR` | `./out/solve` | reCAPTCHA 运行记录 |
+| `CAPTAIN_REPLAY_OUT_DIR` | `./out/replay` | `verify` 命令的记录 |
+| `CAPTAIN_WIDGET_CERT_DIR` | `./out/certs` | 本地页面的证书 |
+| `CAPTAIN_SCREENSHOTS_DIR` | | 在此保存 reCAPTCHA 每一轮的图片 |
+| `CAPTAIN_RECORD_DIR` | | 在此保存每个会话的 trace 和视频，**其中包含完整 token** |
+
+## 仅用于容器
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `CAPTAIN_NOVNC` | `1` | 设为 `0` 可关闭查看器 |
+| `CAPTAIN_NOVNC_PORT` | `6080` | 查看器在容器内的端口 |
+
+</div>

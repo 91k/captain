@@ -1,0 +1,91 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/* Calm sea blues: mist, ocean and ink, as in the illustration and the panel. */
+@theme {
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --color-fd-background: #ffffff;
+  --color-fd-foreground: #12222e;
+  --color-fd-muted: #f0f6f8;
+  --color-fd-muted-foreground: #4d6472;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #12222e;
+  --color-fd-card: #f5f9fb;
+  --color-fd-card-foreground: #12222e;
+  --color-fd-border: #d6e3e9;
+  --color-fd-primary: #1f6f9c;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #e9f1f4;
+  --color-fd-secondary-foreground: #12222e;
+  --color-fd-accent: #e3eef2;
+  --color-fd-accent-foreground: #12222e;
+  --color-fd-ring: #2a86b8;
+}
+.dark {
+  --color-fd-background: #0b1a22;
+  --color-fd-foreground: #e4eef3;
+  --color-fd-muted: #11242e;
+  --color-fd-muted-foreground: #9db4c0;
+  --color-fd-popover: #10252f;
+  --color-fd-popover-foreground: #e4eef3;
+  --color-fd-card: #0f2129;
+  --color-fd-card-foreground: #e4eef3;
+  --color-fd-border: #21404e;
+  --color-fd-primary: #7cc1e6;
+  --color-fd-primary-foreground: #0b1a22;
+  --color-fd-secondary: #152d39;
+  --color-fd-secondary-foreground: #e4eef3;
+  --color-fd-accent: #1a3542;
+  --color-fd-accent-foreground: #e4eef3;
+  --color-fd-ring: #7cc1e6;
+}
+
+html { scrollbar-gutter: stable; }
+html > body[data-scroll-locked] {
+  margin-right: 0 !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+h1, h2, h3, h4, .wordmark { font-family: 'Gabarito Variable', var(--font-sans); }
+.wordmark { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1.125rem; font-weight: 700; }
+
+.hero { position: relative; overflow: hidden; background: #dbe8ee; }
+.dark .hero { background: #0b1a22; border-bottom: 1px solid var(--color-fd-border); }
+.hero-inner {
+  position: relative; display: grid; align-items: center; gap: 2.5rem;
+  max-width: 64rem; margin-inline: auto; padding: 3rem 1.25rem;
+}
+.hero-text { position: relative; isolation: isolate; }
+/* Keeps the text clear while an orca swims behind it. */
+.hero-text::before {
+  content: ''; position: absolute; inset: -0.75rem -1.25rem; z-index: -1; background: #dbe8ee; filter: blur(1.25rem);
+}
+.dark .hero-text::before { background: #0b1a22; }
+.hero h1 { font-size: clamp(3.25rem, 9vw, 5.25rem); font-weight: 700; line-height: 1; }
+.hero p { max-width: 30rem; margin-top: 1rem; font-size: 1.125rem; line-height: 1.6; text-wrap: pretty; }
+.hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin-top: 1.75rem; font-weight: 600; }
+.hero-links a { padding-block: 0.65rem; }
+.hero-links a:not(.primary):hover { text-decoration: underline; text-underline-offset: 0.25em; }
+.hero-links .primary { padding-inline: 1.25rem; border-radius: 0.75rem; background: #1f6f9c; color: #fff; }
+.hero-links .primary:hover { background: #195b81; }
+.hero img { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 72% 50%; border-radius: 1.25rem; }
+@media (min-width: 48rem) {
+  .hero-inner { grid-template-columns: 1fr 24rem; padding-block: 4.5rem; }
+}
+
+/* Captcha logos: in the sidebar and in tables. */
+#nd-sidebar img[src^='/logos/'], .prose td img {
+  display: inline-block; width: 1.25em; height: 1.25em; margin: 0; object-fit: contain; vertical-align: -0.25em;
+}
+.prose td img { margin-inline-end: 0.4em; }
+.prose .shot { border: 1px solid var(--color-fd-border); border-radius: 0.75rem; }
+.shots { display: grid; gap: 1rem; }
+.shots .shot { width: 100%; height: auto; margin: 0; }
+@media (min-width: 48rem) { .shots { grid-template-columns: 1fr 1fr; } }
+.prose td:first-child code { white-space: nowrap; }
+@media (min-width: 48rem) {
+  /* Same columns in every table of the configuration page. */
+  .config-tables table { table-layout: fixed; width: 100%; }
+  .config-tables th:nth-child(1) { width: 38%; }
+  .config-tables th:nth-child(2) { width: 32%; }
+}

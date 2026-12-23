@@ -37,6 +37,7 @@ import path from 'node:path';
 import type { Reason, Service, ServiceEnv, ServiceOutcome } from './contract.js';
 import { config } from './config.js';
 import { AppError, toAppError } from './errors.js';
+import { withModel, type ModelTarget } from './model/decisions.js';
 import { appendRecord, runRecord } from './records.js';
 import { emptyUsage, type Usage } from './usage.js';
 
@@ -79,6 +80,10 @@ export interface TaskStoreOptions {
   recordPathFor?: (service: Service) => string;
   /** ms close() waits for running tasks to finish. Default 10000. */
   closeTimeoutMs?: number;
+  /** Fills in what the caller left out, such as the default proxy. Runs after the idempotency check. */
+  withDefaults?: (service: Service, input: unknown) => unknown;
+  /** The model a service's task uses, read when the task starts. Default: the environment's. */
+  modelFor?: (service: Service) => ModelTarget;
   /** Injectable clock in ms, for tests. Default Date.now. */
   now?: () => number;
 }
@@ -98,8 +103,19 @@ export interface TaskStore {
   runInPool<T>(service: Service, fn: () => Promise<T>): Promise<T>;
   /** Aborts every task, clears the timers and waits (bounded) for the running ones to finish. */
   close(): Promise<void>;
+  /** The tasks that are queued or running, without their input. */
+  active(): ActiveTask[];
   /** How many tasks are queued or running, per pool. */
   queueDepth(): { browser: number; analyze: number };
+}
+
+export interface ActiveTask {
+  id: string;
+  service: string;
+  phase: TaskPhase;
+  round?: number;
+  maxRounds?: number;
+  createdAt: number;
 }
 
 interface Waiter {
@@ -122,6 +138,8 @@ interface Task {
   cost?: number;
   latency?: number;
   record?: Record<string, unknown>;
+  /** The id of the model it ran with. */
+  model?: string;
   createdAt: number;
   finishedAt?: number;
   queuedAt: number;
@@ -284,7 +302,8 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
       token,
       usage,
       latencyMs: task.latency ?? 0,
-      detail
+      detail,
+      extra: { id: task.id, ...(task.model ? { model: task.model } : {}) }
     });
     task.record = record;
     // A record that cannot be written must not keep the task from ending.
@@ -369,7 +388,9 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
       config
     };
     try {
-      const outcome: ServiceOutcome = await task.service.run(task.input, env);
+      const target = task.service.requires.model ? options.modelFor?.(task.service) : undefined;
+      task.model = target?.model;
+      const outcome: ServiceOutcome = await withModel(target, () => task.service.run(task.input, env));
       finish(task, outcome.status, outcome.reason, outcome.token ?? null, outcome.usage, outcome.detail);
     } catch (err) {
       const appError = toAppError(err);
@@ -465,7 +486,7 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
         }
       }
 
-      const parsed = service.input.safeParse(input);
+      const parsed = service.input.safeParse(options.withDefaults?.(service, input) ?? input);
       if (!parsed.success) {
         throw new AppError('invalid_request', describeIssues(parsed.error));
       }
@@ -566,6 +587,12 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
       });
       await Promise.race([Promise.allSettled([...inflight]), timeout]);
       clearTimeout(timer);
+    },
+
+    active(): ActiveTask[] {
+      return [...tasks.values()]
+        .filter((task) => task.status === 'pending')
+        .map(({ id, service, phase, round, maxRounds, createdAt }) => ({ id, service: service.id, phase, round, maxRounds, createdAt }));
     },
 
     queueDepth(): { browser: number; analyze: number } {

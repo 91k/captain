@@ -1,0 +1,29 @@
+{
+  "title": "Captain",
+  "pages": [
+    "---Start here---",
+    "./start/quickstart",
+    "./start/docker",
+    "./start/how-it-works",
+    "---Captchas---",
+    "./captchas/recaptcha-v2",
+    "./captchas/geetest-v4-slider",
+    "./captchas/slide-analysis",
+    "./captchas/cloudflare",
+    "---Models---",
+    "./guides/models",
+    "./models",
+    "---Operate---",
+    "./guides/panel",
+    "./guides/security",
+    "./guides/troubleshooting",
+    "---Reference---",
+    "./guides/api",
+    "./guides/configuration",
+    "./guides/cli",
+    "---Project---",
+    "./project/benchmarks",
+    "./project/contributing",
+    "./project/responsible-use"
+  ]
+}

@@ -1,0 +1,91 @@
+---
+title: 快速开始
+description: 安装 Captain，启动 API，并求解一个演示验证码。
+---
+
+安装程序在 Docker 中运行 Captain，浏览器也在容器里。Windows 和 macOS 需要 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，Linux 需要 [Docker Engine](https://docs.docker.com/engine/install/)，并且 Docker 必须正在运行。
+
+## 1. 安装
+
+**macOS 和 Linux**
+
+```sh
+curl -fsSL https://captain.udp.re/install.sh | sh
+```
+
+**Windows（PowerShell）**
+
+```powershell
+irm https://captain.udp.re/install.ps1 | iex
+```
+
+安装程序本身不需要管理员权限。它把 Captain 下载到 `~/.captain`，构建一个约 3 GB 的 Docker 镜像（需要几分钟），并把 `captain` 命令加入 `PATH`。该命令依赖 Node.js，如果没有 22 或更高版本，会一并下载。
+
+## 2. 启动 Captain
+
+打开新的终端并运行：
+
+```sh
+captain start
+```
+
+## 3. 添加模型密钥
+
+打开 [Web 面板](/zh-cn/guides/panel/) http://127.0.0.1:8787/panel/，用安装程序显示的用户名和密码登录。
+
+在 **Models** 页面保存你的 [OpenRouter](https://openrouter.ai/settings/keys) 密钥。模型列表会自动加载，默认模型是 `liquid/d1.3`。其他方式见[选择模型](/zh-cn/guides/models/)。
+
+在另一个终端中检查 Captain 是否就绪，`model.configured` 应为 `true`：
+
+```sh
+curl -s http://127.0.0.1:8787/v1/health
+```
+
+## 4. 求解验证码
+
+下面的任务会求解 GeeTest 公开演示中的滑块拼图。运行时可以在 http://127.0.0.1:6080/vnc.html 观看浏览器。
+
+```sh
+curl -s -X POST 'http://127.0.0.1:8787/v1/tasks?wait=60' \
+  -H 'content-type: application/json' \
+  -d '{"type":"geetest-v4-slider","captchaId":"54088bb07d2df3c46b79f80300b0abbe","domain":"gt4.geetest.com"}'
+```
+
+`?wait=60` 让请求最多等待 60 秒。完成的任务如下：
+
+```json
+{
+  "id": "tsk_…",
+  "status": "success",
+  "token": "{\"lot_number\":\"…\", …}",
+  "estimatedCost": 0.00003,
+  "latency": 12300
+}
+```
+
+如果 60 秒后任务仍在运行，会返回 `"status": "pending"`。继续轮询，直到状态改变：
+
+```sh
+curl -s http://127.0.0.1:8787/v1/tasks/<id>
+```
+
+如果 `status` 是 `fail` 或 `error`，请在[故障排查](/zh-cn/guides/troubleshooting/)中查找对应的 `reason`。
+
+## 更新或移除 Captain
+
+Captain 会在启动时以及运行期间每 6 小时检查一次新版本。更新在后台安装，空闲 10 分钟后自动重启。配置和运行记录会保留。
+
+| 操作 | 命令 |
+|---|---|
+| 立即更新 | `captain update` |
+| 关闭或开启自动更新 | `captain autoupdate off`、`captain autoupdate on` |
+| 重新生成面板密码 | `captain password` |
+| 查看已安装的版本 | `captain version` |
+
+每次更新都会构建新镜像，因此需要几分钟。要移除 Captain，请在 Docker 中删除 `captain-app` 镜像，删除 `~/.captain` 文件夹，并从 `PATH` 中去掉 `~/.captain/bin`。
+
+## 下一步
+
+- [工作原理](/zh-cn/start/how-it-works/)：从提交任务到拿到 token 之间发生了什么。
+- [reCAPTCHA v2](/zh-cn/captchas/recaptcha-v2/) 和 [GeeTest v4 滑块](/zh-cn/captchas/geetest-v4-slider/)：每种验证码的字段。
+- [Docker Compose](/zh-cn/start/docker/)：从源码构建容器。

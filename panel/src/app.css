@@ -1,0 +1,49 @@
+@source "../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
+@import "@cloudflare/kumo/styles/tailwind";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-display: "Gabarito Variable", "Figtree Variable", sans-serif;
+}
+
+/* Captain's ocean blue. Red is left to runs that were not solved. */
+:root {
+  --color-kumo-brand: #1f6f9c;
+  --color-kumo-brand-hover: #195b81;
+  --text-color-kumo-brand: light-dark(#1f6f9c, #7cc1e6);
+  --text-color-kumo-link: light-dark(#1f6f9c, #7cc1e6);
+
+  /* Kumo's blues become the sea, and its blacks become deep water. */
+  --color-blue-300: #a9d3ea;
+  --color-blue-400: #7cc1e6;
+  --color-blue-500: #2a86b8;
+  --color-blue-600: #24759f;
+  --color-blue-700: #1f6f9c;
+  --color-blue-800: #195b81;
+  --color-neutral-700: #2c4d5c;
+  --color-neutral-800: #1d3a48;
+  --color-neutral-900: #152d39;
+  --color-kumo-neutral-750: #25434f;
+  --color-kumo-neutral-800: #1d3a48;
+  --color-kumo-neutral-925: #11242e;
+  --color-kumo-neutral-950: #10252f;
+  --color-kumo-neutral-975: #0d1f28;
+  --color-kumo-neutral-1000: #0b1a22;
+
+  /* Outcomes, the same in the chart, the lists and the water. */
+  --solved: light-dark(#2a86b8, #3d95c6);
+  --failed: light-dark(#d10026, #e5384f);
+  --errored: #c98500;
+
+  --ice-sky: light-dark(#dbe8ee, #0b1a22);
+}
+
+body {
+  background: var(--color-kumo-canvas);
+  color: var(--text-color-kumo-default);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+h1, h2 { font-family: var(--font-display); text-wrap: balance; }
+.nums { font-variant-numeric: tabular-nums; }

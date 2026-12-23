@@ -6,8 +6,11 @@
 // Limits:
 //   - the values are read once at import time; withConfig() is the only way
 //     to vary them, and a copy is read-only for the caller
+//   - what the web panel can change is in core/settings.ts, not here
 //   - nothing here is a secret; a key belongs in the environment of the
 //     module that uses it, never in a record
+
+import path from 'node:path';
 
 function num(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -41,6 +44,8 @@ export const config = {
   // the new images" stays in the same round instead of costing a new one.
   maxDynamicPresses: num('CAPTAIN_MAX_DYNAMIC_PRESSES', 3),
   outDir: process.env.CAPTAIN_OUT_DIR ?? './out',
+  // What the web panel changes: sign-in, services, proxy and API keys.
+  settingsFile: process.env.CAPTAIN_SETTINGS_FILE || path.join(process.env.CAPTAIN_OUT_DIR ?? './out', 'panel.json'),
   headless: bool('CAPTAIN_HEADLESS', false),
   viewport: { width: num('CAPTAIN_VIEWPORT_W', 1280), height: num('CAPTAIN_VIEWPORT_H', 800) },
   // Decision model: https://openrouter.ai (Decisions API v1, model ids like
@@ -113,6 +118,10 @@ export const config = {
   // HTTP API (src/apps/api.ts).
   apiHost: process.env.CAPTAIN_API_HOST ?? '127.0.0.1',
   apiPort: num('CAPTAIN_API_PORT', 8787),
+  // Set by the `captain` command: the host address and port that Docker publishes the API on.
+  // Inside the container the API itself has to listen on every address.
+  publishedHost: process.env.CAPTAIN_PUBLISHED_HOST ?? '',
+  publishedPort: num('CAPTAIN_PUBLISHED_PORT', 0),
   // Bearer token. Required whenever apiHost is not a loopback address.
   apiToken: process.env.CAPTAIN_API_TOKEN ?? '',
   // How long a terminal task and its run record are kept before they are gone.
