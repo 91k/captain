@@ -79,6 +79,8 @@ export interface TaskStoreOptions {
   recordPathFor?: (service: Service) => string;
   /** ms close() waits for running tasks to finish. Default 10000. */
   closeTimeoutMs?: number;
+  /** Fills in what the caller left out, such as the default proxy. Runs after the idempotency check. */
+  withDefaults?: (service: Service, input: unknown) => unknown;
   /** Injectable clock in ms, for tests. Default Date.now. */
   now?: () => number;
 }
@@ -98,8 +100,19 @@ export interface TaskStore {
   runInPool<T>(service: Service, fn: () => Promise<T>): Promise<T>;
   /** Aborts every task, clears the timers and waits (bounded) for the running ones to finish. */
   close(): Promise<void>;
+  /** The tasks that are queued or running, without their input. */
+  active(): ActiveTask[];
   /** How many tasks are queued or running, per pool. */
   queueDepth(): { browser: number; analyze: number };
+}
+
+export interface ActiveTask {
+  id: string;
+  service: string;
+  phase: TaskPhase;
+  round?: number;
+  maxRounds?: number;
+  createdAt: number;
 }
 
 interface Waiter {
@@ -284,7 +297,8 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
       token,
       usage,
       latencyMs: task.latency ?? 0,
-      detail
+      detail,
+      extra: { id: task.id }
     });
     task.record = record;
     // A record that cannot be written must not keep the task from ending.
@@ -465,7 +479,7 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
         }
       }
 
-      const parsed = service.input.safeParse(input);
+      const parsed = service.input.safeParse(options.withDefaults?.(service, input) ?? input);
       if (!parsed.success) {
         throw new AppError('invalid_request', describeIssues(parsed.error));
       }
@@ -566,6 +580,12 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
       });
       await Promise.race([Promise.allSettled([...inflight]), timeout]);
       clearTimeout(timer);
+    },
+
+    active(): ActiveTask[] {
+      return [...tasks.values()]
+        .filter((task) => task.status === 'pending')
+        .map(({ id, service, phase, round, maxRounds, createdAt }) => ({ id, service: service.id, phase, round, maxRounds, createdAt }));
     },
 
     queueDepth(): { browser: number; analyze: number } {

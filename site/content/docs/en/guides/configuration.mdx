@@ -1,0 +1,80 @@
+---
+title: Configuration
+description: Every environment variable and its default.
+---
+
+Captain reads its settings from environment variables when it starts. Restart it after a change. The defaults below are for a native install. [Docker](/start/docker/#change-other-settings) changes some of them and passes on only a few.
+
+<div className="config-tables">
+
+## Model
+
+| Variable | Default | Description |
+|---|---|---|
+| `CAPTAIN_MODEL_URL` | `https://api.liquid.ai` | Model host. See [Choose a model](/guides/models/). |
+| `CAPTAIN_MODEL` | `d1.2` | Exact model id. Docker uses `d1.3-ultra`. |
+| `OPENROUTER_API_KEY` | | Required for openrouter.ai |
+| `LIQUID_API_KEY` | | Required for api.liquid.ai |
+| `CAPTAIN_MODEL_TIMEOUT_MS` | `5000` | Time limit for one attempt |
+| `CAPTAIN_MODEL_RETRY_ATTEMPTS` | `3` | Attempts per call, including the first |
+
+## API and queue
+
+| Variable | Default | Description |
+|---|---|---|
+| `CAPTAIN_API_HOST` | `127.0.0.1` | Address to listen on |
+| `CAPTAIN_API_PORT` | `8787` | Port to listen on |
+| `CAPTAIN_API_TOKEN` | | Required on a non-loopback address, and ignored on a loopback one |
+| `CAPTAIN_BROWSER_CONCURRENCY` | `1` | Browser tasks at once. Docker uses 10. |
+| `CAPTAIN_ANALYZE_CONCURRENCY` | `2` | Slide analyses at once |
+| `CAPTAIN_QUEUE_TIMEOUT_MS` | `300000` | How long a task may wait in the queue |
+| `CAPTAIN_TASK_RETENTION_MS` | `600000` | How long a finished task is kept |
+
+## Browser
+
+| Variable | Default | Description |
+|---|---|---|
+| `CAPTAIN_HEADLESS` | `false` | Hides the browser window. The benchmarks ran with it visible. |
+| `CAPTAIN_VIEWPORT_W`, `CAPTAIN_VIEWPORT_H` | `1280`, `800` | Window size |
+| `CAPTAIN_BROWSER_ARGS` | | Extra Chromium flags, separated by spaces |
+| `CAPTAIN_WIDGET_TIMEOUT_MS` | `15000` | Time limit for the captcha to load |
+| `CAPTAIN_WIDGET_RETRIES` | `2` | Extra load attempts for tasks with a proxy. Each one uses the next port number of that proxy. |
+
+## reCAPTCHA
+
+These have no effect on GeeTest.
+
+| Variable | Default | Description |
+|---|---|---|
+| `CAPTAIN_MAX_ROUNDS` | `8` | Rounds per task, unless the task sets `maxRounds` |
+| `CAPTAIN_PACE` | `0.05` | Scales mouse and wait delays, unless the task sets `pace` |
+| `CAPTAIN_THRESHOLD` | `0.5` | Probability at which a tile is clicked |
+| `CAPTAIN_MODEL_BAND_LOW`, `CAPTAIN_MODEL_BAND_HIGH` | `0.35`, `0.65` | Tiles between these are asked about again |
+| `CAPTAIN_RELOAD_UNCERTAIN` | `true` | Loads a new challenge when a tile stays uncertain |
+| `CAPTAIN_RELOAD_MULTICAPTCHA` | `true` | Reloads 4x4 multi-image challenges, at most twice per task |
+| `CAPTAIN_METHOD` | `positional` | How 3x3 grids are asked |
+| `CAPTAIN_METHOD_4X4` | `boxes` | How 4x4 grids are asked. `boxes` becomes `positional` on Decisions API hosts. |
+| `CAPTAIN_BOX_PAD`, `CAPTAIN_MIN_OVERLAP` | `0.1`, `0.05` | With `boxes`: how far a box grows, and how much of a tile it must cover. Both are shares of a tile. |
+
+[`src/core/config.ts`](https://github.com/ichioda/captain/blob/main/src/core/config.ts) also has a few timing and tuning values, with the measurements behind them.
+
+## Files
+
+| Variable | Default | Description |
+|---|---|---|
+| `CAPTAIN_SETTINGS_FILE` | `<out dir>/panel.json` | What the [web panel](/guides/panel/) changes, with its sign-in |
+| `CAPTAIN_OUT_DIR` | `./out` | GeeTest run records, one folder per service |
+| `CAPTAIN_SOLVE_OUT_DIR` | `./out/solve` | reCAPTCHA run records |
+| `CAPTAIN_REPLAY_OUT_DIR` | `./out/replay` | Records of the `verify` command |
+| `CAPTAIN_WIDGET_CERT_DIR` | `./out/certs` | Certificates for the local page |
+| `CAPTAIN_SCREENSHOTS_DIR` | | Saves the images of every reCAPTCHA round here |
+| `CAPTAIN_RECORD_DIR` | | Saves a trace and a video of every session here. **They contain full tokens.** |
+
+## Container only
+
+| Variable | Default | Description |
+|---|---|---|
+| `CAPTAIN_NOVNC` | `1` | `0` turns the viewer off |
+| `CAPTAIN_NOVNC_PORT` | `6080` | The viewer's port inside the container |
+
+</div>

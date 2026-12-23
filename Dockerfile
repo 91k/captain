@@ -31,6 +31,8 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
+COPY panel ./panel
+RUN npm run build:panel && rm -rf panel/node_modules
 
 ENV XDG_RUNTIME_DIR=/tmp/xdg \
     WAYLAND_DISPLAY=wayland-1 \

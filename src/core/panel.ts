@@ -1,0 +1,418 @@
+// The web panel: its files, its sign-in and the routes only it uses.
+//
+// Limits:
+//   - one admin account. Sessions are in memory, so a restart signs everyone out,
+//     and so does a new password
+//   - every changing request needs the X-Captain-Panel header. A page on another
+//     origin cannot send it without a CORS preflight, which nothing here answers.
+//     SameSite alone would let another port on localhost through
+//   - wrong passwords are limited for everyone together, so someone who keeps
+//     guessing can also keep the admin out for that time
+//   - the overview and the logs read whole record files, once per change
+// ponytail: whole-file reads; move to an index if the records reach hundreds of MB
+
+import { randomBytes } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { Hono, type Context } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { z } from 'zod';
+import { AppError } from './errors.js';
+import type { Service } from './contract.js';
+import { upstreamAuthHeader } from './proxy.js';
+import type { Settings } from './settings.js';
+import { readRecords } from './stats.js';
+import { describeIssues, type TaskStore } from './tasks.js';
+
+export interface PanelOptions {
+  settings: Settings;
+  store: TaskStore;
+  services: Service[];
+  recordFiles: string[];
+  /** The built panel. */
+  assetsDir: string;
+  /** True when every API request already needs a key because of the bind address. */
+  keysAlwaysRequired: boolean;
+  modelId: string;
+  now?: () => number;
+}
+
+const COOKIE = 'captain_session';
+const SESSION_MS = 7 * 24 * 3_600_000;
+const MAX_FAILURES = 5;
+const LOCK_MS = 30_000;
+const RECENT_RUNS = 240;
+const HOUR = 3_600_000;
+const RANGES = {
+  '24h': { span: 24 * HOUR, bucket: HOUR },
+  '7d': { span: 7 * 24 * HOUR, bucket: 6 * HOUR },
+  '30d': { span: 30 * 24 * HOUR, bucket: 24 * HOUR }
+} as const;
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2'
+};
+
+const SECURITY_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer'
+};
+
+const loginSchema = z.object({ username: z.string().max(200), password: z.string().max(200) }).strict();
+const credentialsSchema = z
+  .object({
+    currentPassword: z.string().max(200),
+    username: z.string().trim().min(1).max(64),
+    password: z.string().min(10).max(200)
+  })
+  .strict();
+const enabledSchema = z.object({ enabled: z.boolean() }).strict();
+const keyNameSchema = z.object({ name: z.string().trim().min(1).max(60) }).strict();
+const proxySchema = z
+  .object({
+    enabled: z.boolean(),
+    server: z.string().trim().max(300),
+    username: z.string().max(300),
+    /** Left out: keep the stored one. */
+    password: z.string().max(300).optional()
+  })
+  .strict();
+
+type Run = Record<string, unknown> & { ts: string };
+
+/** The files of the built panel, read once, by their path under /panel/. */
+function loadAssets(dir: string): Map<string, { body: Uint8Array<ArrayBuffer>; type: string }> {
+  const files = new Map<string, { body: Uint8Array<ArrayBuffer>; type: string }>();
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir, { recursive: true }) as string[];
+  } catch {
+    // Not built. The page then says how to build it.
+  }
+  for (const name of names) {
+    const file = path.join(dir, name);
+    const type = TYPES[path.extname(name)];
+    if (type && statSync(file).isFile()) files.set(name.split(path.sep).join('/'), { body: new Uint8Array(readFileSync(file)), type });
+  }
+  return files;
+}
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.ceil(sorted.length / 2) - 1];
+}
+
+/** Splits the stored URL for the form. The password never leaves the server. */
+function proxyView(proxy: { enabled: boolean; url: string }): Record<string, unknown> {
+  if (!proxy.url) return { enabled: false, server: '', username: '', hasPassword: false };
+  const url = new URL(proxy.url);
+  return {
+    enabled: proxy.enabled,
+    server: url.host,
+    username: decodeURIComponent(url.username),
+    hasPassword: url.password !== ''
+  };
+}
+
+/** Builds the stored URL from the form. */
+function proxyUrl(input: z.infer<typeof proxySchema>, stored: string): string {
+  if (!input.server) {
+    if (input.enabled) throw new AppError('invalid_request', 'Enter a proxy server first');
+    return '';
+  }
+  let url: URL;
+  try {
+    // The scheme is fixed: Captain speaks HTTP to its proxies.
+    url = new URL('http://' + input.server.replace(/^http:\/\//i, ''));
+  } catch {
+    throw new AppError('invalid_request', 'Enter the server as host:port');
+  }
+  if (!/:\d+$/.test(input.server) || url.username || url.pathname !== '/' || url.search) {
+    throw new AppError('invalid_request', 'Enter the server as host:port');
+  }
+  // A kept password belongs to the server it was entered for.
+  const old = stored ? new URL(stored) : null;
+  if (input.password === undefined && old?.password && old.host !== url.host) {
+    throw new AppError('invalid_request', 'Enter the password again for the new server');
+  }
+  url.username = encodeURIComponent(input.username);
+  url.password = input.password === undefined ? (old?.password ?? '') : encodeURIComponent(input.password);
+  return url.toString();
+}
+
+/** Fetches a tiny page through the proxy. */
+function testProxy(proxy: string): Promise<{ ok: boolean; ms: number; message: string }> {
+  const { hostname, port } = new URL(proxy);
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const done = (ok: boolean, message: string): void => resolve({ ok, ms: Date.now() - started, message });
+    const auth = upstreamAuthHeader(proxy);
+    const target = 'http://www.gstatic.com/generate_204';
+    const req = http.get(
+      {
+        // A fresh connection, or an old one could answer for a proxy that is gone.
+        agent: false,
+        host: hostname.replace(/^\[|\]$/g, ''),
+        port: port || 80,
+        path: target,
+        headers: { Host: 'www.gstatic.com', ...(auth ? { 'Proxy-Authorization': auth } : {}) },
+        signal: AbortSignal.timeout(15_000)
+      },
+      (res) => {
+        res.resume();
+        if (res.statusCode === 204) done(true, 'The proxy works');
+        else if (res.statusCode === 407) done(false, 'The proxy rejected the username or password');
+        else done(false, `The proxy answered with status ${res.statusCode}`);
+      }
+    );
+    req.on('error', (err: NodeJS.ErrnoException) =>
+      done(false, err.name === 'AbortError' || err.name === 'TimeoutError' ? 'The proxy did not answer in 15 seconds' : `Could not reach the proxy (${err.code ?? err.name})`)
+    );
+  });
+}
+
+export function createPanel(options: PanelOptions): Hono {
+  const { settings, store, services } = options;
+  const now = options.now ?? Date.now;
+  const assets = loadAssets(options.assetsDir);
+  // A session belongs to the password it was opened with, by that password's salt.
+  const sessions = new Map<string, { until: number; salt: string | undefined }>();
+  const salt = (): string | undefined => settings.read().admin?.salt;
+  let failures = 0;
+  let lockedUntil = 0;
+
+  const cache = new Map<string, { stamp: string; runs: Run[] }>();
+  /** Every recorded run, newest first. */
+  function runs(): Run[] {
+    const all: Run[] = [];
+    for (const file of options.recordFiles) {
+      let stamp: string;
+      try {
+        const { mtimeMs, size } = statSync(file);
+        stamp = mtimeMs + ':' + size;
+      } catch {
+        continue; // no run of this service yet
+      }
+      let entry = cache.get(file);
+      if (entry?.stamp !== stamp) {
+        const records = readRecords([file]).records.filter((run): run is Run => typeof run.ts === 'string');
+        entry = { stamp, runs: records };
+        cache.set(file, entry);
+      }
+      all.push(...entry.runs);
+    }
+    return all.sort((a, b) => (a.ts < b.ts ? 1 : -1));
+  }
+
+  async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
+    const parsed = schema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) throw new AppError('invalid_request', describeIssues(parsed.error));
+    return parsed.data;
+  }
+
+  function startSession(c: Context): void {
+    for (const [id, session] of sessions) if (session.until < now()) sessions.delete(id);
+    const id = randomBytes(32).toString('base64url');
+    sessions.set(id, { until: now() + SESSION_MS, salt: salt() });
+    setCookie(c, COOKIE, id, {
+      httpOnly: true,
+      sameSite: 'Strict',
+      path: '/panel',
+      secure: new URL(c.req.url).protocol === 'https:',
+      maxAge: SESSION_MS / 1000
+    });
+  }
+
+  function signedIn(c: Context): boolean {
+    const session = sessions.get(getCookie(c, COOKIE) ?? '');
+    return session !== undefined && session.until > now() && session.salt === salt();
+  }
+
+  function account(): Record<string, unknown> {
+    const { admin } = settings.read();
+    return { username: admin?.username, generated: admin?.generated };
+  }
+
+  /** Runs a password check, within the limit on wrong ones. */
+  function checkPassword(credentials: { username: string; password: string }): boolean {
+    if (now() < lockedUntil) {
+      throw new AppError('rate_limited', 'Too many wrong passwords. Try again in 30 seconds', { retryable: true });
+    }
+    if (settings.checkCredentials(credentials)) {
+      failures = 0;
+      return true;
+    }
+    if (++failures >= MAX_FAILURES) {
+      failures = 0;
+      lockedUntil = now() + LOCK_MS;
+    }
+    return false;
+  }
+
+  const api = new Hono();
+
+  api.use('*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    if (c.req.method !== 'GET' && c.req.header('X-Captain-Panel') !== '1') {
+      throw new AppError('invalid_request', 'the X-Captain-Panel header is missing');
+    }
+    const open = c.req.path.endsWith('/api/login') || c.req.path.endsWith('/api/session');
+    if (!open && !signedIn(c)) throw new AppError('unauthorized', 'Sign in first');
+    return next();
+  });
+
+  api.get('/session', (c) => c.json(signedIn(c) ? account() : { username: null }));
+
+  api.post('/login', async (c) => {
+    if (!checkPassword(await body(c, loginSchema))) throw new AppError('unauthorized', 'Wrong username or password');
+    startSession(c);
+    return c.json(account());
+  });
+
+  api.post('/logout', (c) => {
+    sessions.delete(getCookie(c, COOKIE) ?? '');
+    deleteCookie(c, COOKIE, { path: '/panel' });
+    return c.body(null, 204);
+  });
+
+  api.put('/credentials', async (c) => {
+    const input = await body(c, credentialsSchema);
+    const username = settings.read().admin?.username ?? '';
+    if (!checkPassword({ username, password: input.currentPassword })) {
+      throw new AppError('invalid_request', 'The current password is wrong');
+    }
+    settings.setCredentials({ username: input.username, password: input.password });
+    // This ends every session, so open a new one for this browser.
+    startSession(c);
+    return c.json(account());
+  });
+
+  api.get('/overview', (c) => {
+    const name = c.req.query('range') ?? '24h';
+    if (!Object.hasOwn(RANGES, name)) throw new AppError('invalid_request', 'unknown range');
+    const range = RANGES[name as keyof typeof RANGES];
+    const all = runs();
+    const last = Math.floor(now() / range.bucket) * range.bucket;
+    const first = last - range.span + range.bucket;
+    const inRange = all.filter((run) => Date.parse(run.ts) >= first);
+
+    const buckets = Array.from({ length: range.span / range.bucket }, (_, i) => ({
+      t: first + i * range.bucket,
+      success: 0,
+      fail: 0,
+      error: 0
+    }));
+    const count = (list: Run[], status: string): number => list.filter((run) => run.status === status).length;
+    const cost = (list: Run[]): number =>
+      list.reduce((sum, run) => sum + (Number((run.usage as { cost?: unknown } | undefined)?.cost) || 0), 0);
+    const latency = (list: Run[]): number | null =>
+      median(list.filter((run) => run.status === 'success').map((run) => Number(run.latencyMs)).filter(Number.isFinite));
+    const reasons: Record<string, number> = {};
+    for (const run of inRange) {
+      const bucket = buckets[Math.floor((Date.parse(run.ts) - first) / range.bucket)];
+      const status = run.status as 'success' | 'fail' | 'error';
+      if (bucket && status in bucket) bucket[status] += 1;
+      if (status !== 'success' && typeof run.reason === 'string') reasons[run.reason] = (reasons[run.reason] ?? 0) + 1;
+    }
+    const summary = (list: Run[]): Record<string, number | null> => ({
+      total: list.length,
+      success: count(list, 'success'),
+      fail: count(list, 'fail'),
+      error: count(list, 'error'),
+      medianMs: latency(list),
+      cost: cost(list)
+    });
+
+    return c.json({
+      ...summary(inRange),
+      buckets,
+      reasons,
+      services: services.map(({ id }) => ({ id, ...summary(inRange.filter((run) => run.service === id)) })),
+      recent: all.slice(0, RECENT_RUNS).map(({ id, ts, service, status, reason, latencyMs }) => ({ id, ts, service, status, reason, latencyMs })),
+      active: store.active(),
+      model: options.modelId
+    });
+  });
+
+  api.get('/logs', (c) => {
+    const { service, status } = c.req.query();
+    const offset = Math.max(0, Number(c.req.query('offset')) || 0);
+    const matching = runs().filter((run) => (!service || run.service === service) && (!status || run.status === status));
+    return c.json({ total: matching.length, runs: matching.slice(offset, offset + 50) });
+  });
+
+  api.get('/services', (c) => {
+    const { disabledServices } = settings.read();
+    return c.json(
+      services.map(({ id, requires }) => ({ id, enabled: !disabledServices.includes(id), browser: requires.browser, model: requires.model }))
+    );
+  });
+
+  api.put('/services/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!services.some((service) => service.id === id)) throw new AppError('not_found', 'no such service');
+    const { enabled } = await body(c, enabledSchema);
+    settings.setServiceEnabled(id, enabled);
+    return c.json({ id, enabled });
+  });
+
+  api.get('/proxy', (c) => c.json(proxyView(settings.read().proxy)));
+
+  api.put('/proxy', async (c) => {
+    const input = await body(c, proxySchema);
+    settings.setProxy({ enabled: input.enabled, url: proxyUrl(input, settings.read().proxy.url) });
+    return c.json(proxyView(settings.read().proxy));
+  });
+
+  api.post('/proxy/test', async (c) => {
+    const input = await body(c, proxySchema);
+    return c.json(await testProxy(proxyUrl({ ...input, enabled: true }, settings.read().proxy.url)));
+  });
+
+  api.get('/keys', (c) => {
+    const { keys, requireKey } = settings.read();
+    return c.json({
+      required: options.keysAlwaysRequired || requireKey,
+      alwaysRequired: options.keysAlwaysRequired,
+      keys: keys.map(({ hash: _hash, ...key }) => key)
+    });
+  });
+
+  api.post('/keys', async (c) => c.json(settings.createKey((await body(c, keyNameSchema)).name), 201));
+
+  api.put('/keys/required', async (c) => {
+    const { enabled } = await body(c, enabledSchema);
+    settings.setRequireKey(enabled);
+    return c.json({ required: options.keysAlwaysRequired || enabled });
+  });
+
+  api.delete('/keys/:id', (c) => {
+    if (!settings.deleteKey(c.req.param('id'))) throw new AppError('not_found', 'no such key');
+    return c.body(null, 204);
+  });
+
+  const panel = new Hono();
+  panel.route('/api', api);
+  panel.get('/*', (c) => {
+    if (c.req.path === '/panel') return c.redirect('/panel/');
+    const name = c.req.path.slice('/panel/'.length) || 'index.html';
+    const file = assets.get(name);
+    if (!file) {
+      if (name !== 'index.html') throw new AppError('not_found', 'no such file');
+      return c.text('The panel is not built. Run: npm run build:panel\n', 503);
+    }
+    // Vite puts a content hash in the names under assets/.
+    const cache = name.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+    return c.body(file.body, 200, { ...SECURITY_HEADERS, 'Content-Type': file.type, 'Cache-Control': cache });
+  });
+  return panel;
+}

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // The `captain` command: installs, updates and runs Captain from captain.udp.re.
 //
-//   captain start | update | autoupdate on|off | version
+//   captain start | password | update | autoupdate on|off | version
 //
 // Layout of ~/.captain (CAPTAIN_HOME):
 //   app/<version>/   one folder per version; the current and previous are kept
 //   current          the version in use
-//   .env, out/       settings and run records; an update never touches them
+//   .env, out/       settings, run records and the panel's sign-in; an update never touches them
 //
 // Limits:
 //   - a new version is unpacked beside the old one and must answer its health
@@ -39,37 +39,38 @@ CAPTAIN_MODEL_URL=https://openrouter.ai
 CAPTAIN_MODEL=liquid/d1.3
 `;
 
-// Two pixels per character cell. K body, W white, R red, T the terminal's own text color.
+// Two pixels per character cell. K body, W white, B blue, T the terminal's own text color.
 const LOGO = `
 ................K..........................................................
 ...............KK..........................................................
 ..............KKK..............KK...KK.....................................
 ..............KKK..............KKK.KKK.....................................
-.............KKKKK..............KKKKK...RRR...............T.........T......
-.......KKKKKKKKKKKKKK............KKK...R...R..............T................
-....KKKKKKKKKKKKKKKKKKKK........RKRKR..R......RRR..RRRR..TTTT..TTT..T.TTTT.
-..KKKKWWWWKKKKKKKKKKKKKKKKK.....RRKRR..R.........R.R...R..T.......T.T.T...T
-.KKKKWWWWWKKKKKKKKKKKKKKKKKKKKKKKKK....R......RRRR.R...R..T....TTTT.T.T...T
-KKKEKKWWWKKKKKKKKKKWWWWKKKKKKKKKKK.....R...R.R...R.R...R..T...T...T.T.T...T
-KKKKKKKKKKKKKKKKKWWWWKKKKKKKKKK.........RRR...RRRR.RRRR....TT..TTTT.T.T...T
-.WWWWWWWWKKKKKKKKKKKKWWWKKKK.......................R.......................
-..WWWWWWWWWKKKKWWWWWWWWKK..........................R.......................
+.............KKKKK..............KKKKK...BBB...............T.........T......
+.......KKKKKKKKKKKKKK............KKK...B...B..............T................
+....KKKKKKKKKKKKKKKKKKKK........KKKKK..B......BBB..BBBB..TTTT..TTT..T.TTTT.
+..KKKKWWWWKKKKKKKKKKKKKKKKK.....KKKKK..B.........B.B...B..T.......T.T.T...T
+.KKKKWWWWWKKKKKKKKKKKKKKKKKKKKKKKKK....B......BBBB.B...B..T....TTTT.T.T...T
+KKKEKKWWWKKKKKKKKKKWWWWKKKKKKKKKKK.....B...B.B...B.B...B..T...T...T.T.T...T
+KKKKKKKKKKKKKKKKKWWWWKKKKKKKKKK.........BBB...BBBB.BBBB....TT..TTTT.T.T...T
+.WWWWWWWWKKKKKKKKKKKKWWWKKKK.......................B.......................
+..WWWWWWWWWKKKKWWWWWWWWKK..........................B.......................
 ....WWWWWWWKKKKKWWWWW......................................................
 ............KKKKK..........................................................
 .............KKKK..........................................................
 `.trim().split('\n');
-const COLORS = { K: '5;239', W: '5;255', R: '5;160', E: '5;16' };
+const COLORS = { K: '5;24', W: '5;255', B: '5;31', E: '5;16' };
 
 const FANCY = process.stdout.isTTY === true && process.stdout.hasColors(256);
 const paint = (code, text) => (FANCY ? `\x1b[${code}m${text}\x1b[0m` : text);
 const bold = (text) => paint('1', text);
 const dim = (text) => paint('2', text);
 const red = (text) => paint('38;5;160', text);
+const blue = (text) => paint('38;5;31', text);
 const green = (text) => paint('32', text);
 
 function banner() {
   const width = Math.max(...LOGO.map((row) => row.length));
-  if (!FANCY || process.stdout.columns < width + 3) return console.log(bold(red('Captain')) + '\n');
+  if (!FANCY || process.stdout.columns < width + 3) return console.log(bold(blue('Captain')) + '\n');
   const fg = (c) => (c === 'T' ? '39' : '38;' + COLORS[c]);
   let out = '\n';
   for (let y = 0; y < LOGO.length; y += 2) {
@@ -95,7 +96,7 @@ async function step(label, work) {
   if (!spin) { console.log(label + '...'); return work(() => {}); }
   let note = '';
   let frame = 0;
-  const draw = () => process.stdout.write(`\r\x1b[K  ${red('⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[frame++ % 10])} ${label} ${dim(note)}`);
+  const draw = () => process.stdout.write(`\r\x1b[K  ${blue('⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[frame++ % 10])} ${label} ${dim(note)}`);
   const timer = setInterval(draw, 80);
   const end = (mark) => { clearInterval(timer); process.stdout.write(`\r\x1b[K  ${mark} ${label}\n`); };
   try {
@@ -162,7 +163,8 @@ function apiEnv(extra = {}) {
 async function smokeTest(dir) {
   const child = spawn(process.execPath, ['dist/apps/api.js'], {
     cwd: dir,
-    env: { ...process.env, CAPTAIN_API_HOST: '127.0.0.1', CAPTAIN_API_PORT: '0' },
+    // Its own settings file, or it would create the panel's sign-in here and hide it.
+    env: { ...process.env, CAPTAIN_API_HOST: '127.0.0.1', CAPTAIN_API_PORT: '0', CAPTAIN_SETTINGS_FILE: path.join(dir, 'smoke-test.json') },
     stdio: ['ignore', 'pipe', 'inherit']
   });
   try {
@@ -184,6 +186,7 @@ async function smokeTest(dir) {
     const exited = child.exitCode !== null || new Promise((resolve) => child.once('exit', resolve));
     child.kill();
     await exited;
+    rmSync(path.join(dir, 'smoke-test.json'), { force: true });
   }
 }
 
@@ -229,14 +232,33 @@ async function update() {
   return version;
 }
 
+/** Prints a new random sign-in for the panel. With `--if-missing`, only if there is none yet. */
+function newPassword(...args) {
+  if (!current()) throw new Error('Captain is not installed; run the installer first');
+  if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+  const script = path.join(APP, current(), 'dist/apps/cli/password.js');
+  const result = spawnSync(process.execPath, [script, ...args], { cwd: HOME, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error('the panel password could not be set\n' + result.stderr);
+  const { username, password } = JSON.parse(result.stdout);
+  if (!password) return;
+  const port = process.env.CAPTAIN_API_PORT || 8787;
+  console.log(bold('Your panel sign-in') + dim('  shown only this once'));
+  console.log(`  Address   ${bold(`http://127.0.0.1:${port}/panel/`)}`);
+  console.log(`  Username  ${bold(username)}`);
+  console.log(`  Password  ${bold(blue(password))}`);
+  console.log(dim('  Change it on the Account page, or run: captain password') + '\n');
+}
+
 async function install() {
   banner();
   mkdirSync(HOME, { recursive: true });
   if (!existsSync(ENV_FILE)) writeFileSync(ENV_FILE, ENV_TEMPLATE, { mode: 0o600 });
   const version = await update();
   console.log(`\n${green(bold(version ? `Captain ${version} is installed.` : `Captain ${current()} is already up to date.`))}\n`);
-  console.log(`  ${red('1.')} Add your model key to ${bold(ENV_FILE)}`);
-  console.log(`  ${red('2.')} Open a new terminal and run: ${bold('captain start')}`);
+  newPassword('--if-missing');
+  console.log(`  ${blue('1.')} Add your model key to ${bold(ENV_FILE)}`);
+  console.log(`  ${blue('2.')} Open a new terminal and run: ${bold('captain start')}`);
+  console.log(`  ${blue('3.')} Open the panel in your browser and sign in`);
   if (spawnSync('openssl', ['version'], { env: apiEnv(), stdio: 'ignore' }).error) {
     console.log('\nCaptain also needs openssl. ' + (WIN ? 'Install it with: winget install ShiningLight.OpenSSL.Light' : 'Install it with your package manager.'));
   }
@@ -293,6 +315,7 @@ function usage() {
   console.log(`usage: captain <command>
 
   start              run the API, with settings from ${ENV_FILE}
+  password           set a new random panel password
   update             install the latest version
   autoupdate on|off  install updates automatically (${existsSync(NO_AUTO) ? 'off' : 'on'})
   version            print the installed version`);
@@ -301,6 +324,7 @@ function usage() {
 async function main([command, arg]) {
   if (command === 'install') await install();
   else if (command === 'start') await start();
+  else if (command === 'password') newPassword();
   else if (command === 'update') {
     const version = await update();
     console.log(version ? `Updated to ${version}. Restart Captain if it is running.` : `Captain ${current()} is up to date.`);

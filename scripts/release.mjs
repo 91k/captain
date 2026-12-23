@@ -23,6 +23,7 @@ const run = (command, args, cwd, shell) => {
 
 rmSync(path.join(root, 'dist'), { recursive: true, force: true });
 run('npm run build', [], root, true);
+run('npm run build:panel', [], root, true);
 rmSync(release, { recursive: true, force: true });
 const stage = path.join(release, 'stage');
 mkdirSync(path.join(stage, 'scripts'), { recursive: true });

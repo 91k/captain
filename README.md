@@ -1,6 +1,4 @@
-# Captain
-
-![Captain](docs/banner.png)
+<h1><img src="docs/banner.png" alt="Captain" /></h1>
 
 English · [简体中文](README.zh-CN.md) · [Documentation](https://captain.udp.re)
 
@@ -10,10 +8,11 @@ It is a research project. Run it only against [systems you own or have permissio
 
 | Captcha | Service | Accepted by the server | Median | Model cost per 1,000 |
 |---|---|:-:|:-:|:-:|
-| reCAPTCHA v2 image grids | `recaptcha-v2` | 48 of 50 | 15.9 s | $0.055 |
-| GeeTest v4 slide | `geetest-v4-slider` | 48 of 50 | 12.3 s | $0.027 |
+| <img src="site/public/logos/recaptcha.svg" alt="" width="20" height="20" /> reCAPTCHA v2 image grids | `recaptcha-v2` | 48 of 50 | 15.9 s | $0.055 |
+| <img src="site/public/logos/geetest.png" alt="" width="20" height="20" /> GeeTest v4 slide | `geetest-v4-slider` | 48 of 50 | 12.3 s | $0.027 |
+| <img src="site/public/logos/cloudflare.svg" alt="" width="20" height="20" /> Cloudflare challenge | `cloudflare` | 3 of 3 | 9.8 s | No model |
 
-Both ran on public demo pages with `d1.3-ultra`, 10 at a time in Docker, with one residential proxy per task. A third service, `geetest-v4-slider-analysis`, works from a saved image without a browser.
+reCAPTCHA and GeeTest ran on public demo pages with `d1.3-ultra`, 10 at a time in Docker, with one residential proxy per task. Cloudflare is only a first check: three tasks in a row on one public demo page, without a proxy. Another service, `geetest-v4-slider-analysis`, works from a saved image without a browser.
 
 ## Quick start
 
@@ -36,6 +35,8 @@ Add your [OpenRouter](https://openrouter.ai) key to `~/.captain/.env`, open a ne
 ```sh
 captain start
 ```
+
+Then open http://127.0.0.1:8787/panel/ and sign in with the username and password the installer showed you.
 
 In a second terminal, solve GeeTest's public demo. On macOS and Linux:
 
@@ -66,6 +67,7 @@ If `status` is `pending`, the task is still running: ask again at `/v1/tasks/<id
 | Command | What it does |
 |---|---|
 | `captain start` | Runs the API |
+| `captain password` | Sets a new random panel password |
 | `captain update` | Installs the latest version |
 | `captain autoupdate off` | Stops automatic updates, which are on by default. `on` turns them back on |
 | `captain version` | Shows the installed version |
@@ -92,6 +94,17 @@ npx patchright install chromium
 npm run build
 node --env-file=.env dist/apps/api.js
 ```
+
+## Web panel
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="site/public/panel/overview-dark.webp" /><img src="site/public/panel/overview-light.webp" alt="Panel overview with the success count, runs over time and success by captcha" /></picture>
+
+Captain comes with a [web panel](https://captain.udp.re/guides/panel/). It shows results, speed and cost, keeps a log of every run, turns captchas on and off, sets a proxy and creates API keys.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="site/public/panel/logs-dark.webp" /><img src="site/public/panel/logs-light.webp" alt="Log of finished runs" width="49%" /></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="site/public/panel/challenges-dark.webp" /><img src="site/public/panel/challenges-light.webp" alt="A switch for each captcha type" width="49%" /></picture>
+
+The screenshots show sample data, not benchmark results.
 
 ## Models
 

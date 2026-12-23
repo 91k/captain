@@ -1,6 +1,6 @@
 {
   "name": "captain",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Can a small decision model (Liquid d1) solve captchas in a real browser? reCAPTCHA v2 and GeeTest v4 slide behind one HTTP API.",
   "license": "Apache-2.0",
@@ -12,6 +12,7 @@
     "install:service": "node scripts/install-service.mjs",
     "release": "node scripts/release.mjs",
     "build": "tsc -p .",
+    "build:panel": "npm --prefix panel ci --no-audit --no-fund && npm --prefix panel run build",
     "typecheck": "tsc -p . --noEmit",
     "layers": "node scripts/check-layers.mjs",
     "check": "npm run typecheck && npm run layers",

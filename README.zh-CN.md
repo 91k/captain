@@ -1,6 +1,4 @@
-# Captain
-
-![Captain](docs/banner.png)
+<h1><img src="docs/banner.png" alt="Captain" /></h1>
 
 [English](README.md) · 简体中文 · [文档](https://captain.udp.re/zh-cn/)
 
@@ -10,10 +8,11 @@ Captain 在真实浏览器中求解验证码。你向 HTTP API 提交任务，Ch
 
 | 验证码 | 服务 | 服务器接受 | 中位耗时 | 每千次模型成本 |
 |---|---|:-:|:-:|:-:|
-| reCAPTCHA v2 图片网格 | `recaptcha-v2` | 48/50 | 15.9 s | $0.055 |
-| GeeTest v4 滑块 | `geetest-v4-slider` | 48/50 | 12.3 s | $0.027 |
+| <img src="site/public/logos/recaptcha.svg" alt="" width="20" height="20" /> reCAPTCHA v2 图片网格 | `recaptcha-v2` | 48/50 | 15.9 s | $0.055 |
+| <img src="site/public/logos/geetest.png" alt="" width="20" height="20" /> GeeTest v4 滑块 | `geetest-v4-slider` | 48/50 | 12.3 s | $0.027 |
+| <img src="site/public/logos/cloudflare.svg" alt="" width="20" height="20" /> Cloudflare 质询 | `cloudflare` | 3/3 | 9.8 s | 不使用模型 |
 
-两项测试都使用 `d1.3-ultra`，在公开演示页面上进行，Docker 中 10 个并发，每个任务使用一个住宅代理。第三个服务 `geetest-v4-slider-analysis` 直接分析保存的图片，不需要浏览器。
+reCAPTCHA 和 GeeTest 使用 `d1.3-ultra`，在公开演示页面上测试，Docker 中 10 个并发，每个任务使用一个住宅代理。Cloudflare 只是一次小规模测试：在一个公开演示页面上依次运行三个任务，未使用代理。另一个服务 `geetest-v4-slider-analysis` 直接分析保存的图片，不需要浏览器。
 
 ## 快速开始
 
@@ -36,6 +35,8 @@ irm https://captain.udp.re/install.ps1 | iex
 ```sh
 captain start
 ```
+
+然后打开 http://127.0.0.1:8787/panel/，用安装程序显示的用户名和密码登录。
 
 在另一个终端中求解 GeeTest 的公开演示。macOS 和 Linux：
 
@@ -66,6 +67,7 @@ Invoke-RestMethod -Method Post 'http://127.0.0.1:8787/v1/tasks?wait=60' `
 | 命令 | 作用 |
 |---|---|
 | `captain start` | 运行 API |
+| `captain password` | 重新生成随机的面板密码 |
 | `captain update` | 安装最新版本 |
 | `captain autoupdate off` | 关闭自动更新（默认开启），用 `on` 重新开启 |
 | `captain version` | 显示已安装的版本 |
@@ -92,6 +94,17 @@ npx patchright install chromium
 npm run build
 node --env-file=.env dist/apps/api.js
 ```
+
+## Web 面板
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="site/public/panel/overview-dark.webp" /><img src="site/public/panel/overview-light.webp" alt="面板首页：成功次数、运行趋势和各验证码的成功率" /></picture>
+
+Captain 自带 [Web 面板](https://captain.udp.re/zh-cn/guides/panel/)，可以查看结果、速度、成本和每次运行的日志，开关验证码类型，设置代理并创建 API 密钥。
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="site/public/panel/logs-dark.webp" /><img src="site/public/panel/logs-light.webp" alt="已完成运行的日志" width="49%" /></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="site/public/panel/challenges-dark.webp" /><img src="site/public/panel/challenges-light.webp" alt="每种验证码都有一个开关" width="49%" /></picture>
+
+截图使用示例数据，不是基准测试结果。
 
 ## 模型
 

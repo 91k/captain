@@ -1,0 +1,26 @@
+---
+title: Captain
+description: Solve captchas in real browsers through one HTTP API, with the decision model of your choice.
+---
+
+
+Captain is a research project that measures how far small decision models get on real captchas. Run it only against [systems you own or may test](/project/responsible-use/).
+
+## What it solves
+
+| Captcha | Service | Accepted by the server | Median | Model cost per 1,000 |
+|---|---|:-:|:-:|:-:|
+| <img src="/logos/recaptcha.svg" alt="" width="20" height="20" /> reCAPTCHA v2 image grids | [`recaptcha-v2`](/captchas/recaptcha-v2/) | 48 of 50 | 15.9 s | $0.055 |
+| <img src="/logos/geetest.png" alt="" width="20" height="20" /> GeeTest v4 slide | [`geetest-v4-slider`](/captchas/geetest-v4-slider/) | 48 of 50 | 12.3 s | $0.027 |
+| <img src="/logos/cloudflare.svg" alt="" width="20" height="20" /> Cloudflare challenge | [`cloudflare`](/captchas/cloudflare/) | 3 of 3 | 9.8 s | No model |
+
+reCAPTCHA and GeeTest ran on public demo pages with `d1.3-ultra`. [Benchmarks](/project/benchmarks/) explains the setup and its limits. Cloudflare is only a first check: three tasks in a row on one public demo page, without a proxy.
+
+## Where to go
+
+<Cards>
+	<Card title="Quick start" href="/start/quickstart/" description="Install, start the API and solve a demo captcha." />
+	<Card title="How it works" href="/start/how-it-works/" description="What happens between the task and the token." />
+	<Card title="Choose a model" href="/guides/models/" description="OpenRouter, Liquid's API, or open weights on your machine." />
+	<Card title="API reference" href="/guides/api/" description="Endpoints, task fields, reasons and errors." />
+</Cards>

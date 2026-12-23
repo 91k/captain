@@ -1,0 +1,55 @@
+---
+icon: recaptcha
+title: reCAPTCHA v2
+description: recaptcha-v2 服务的任务字段、支持的题型和限制。
+---
+
+`recaptcha-v2` 服务会点击复选框并回答图片题，直到 Google 签发 token。
+
+## 示例
+
+```json
+{
+  "type": "recaptcha-v2",
+  "siteKey": "6LfAuT8rAAAAACJ5tdL0Tnl2rou_3Ypio5xKHXx0",
+  "domain": "capmonster.cloud"
+}
+```
+
+token 是 reCAPTCHA 的响应字符串。
+
+## 字段
+
+| 字段 | 必填 | 说明 |
+|---|:-:|---|
+| `siteKey` | 是 | 站点的 reCAPTCHA key |
+| `domain` | 是 | 站点主机名。也可以传 `url`，Captain 会取其中的主机名。 |
+| `verifyEndpoint` | | 接受 `POST {"recaptchaToken": "…"}` 的接口，Captain 会把 token 发送到那里校验 |
+| `maxRounds` | | 放弃前的最大轮数，默认 8 |
+| `method` | | 提问方式：`positional`、`perTile`、`ensemble` 或 `boxes`。默认值已适配各种网格。 |
+| `proxy` | | 此任务使用的 HTTP 代理：`http://user:pass@host:port` |
+| `userAgent` | | 替换浏览器的 user agent |
+| `pace` | | 缩放鼠标和等待的延迟，最大 4，默认 0.05 |
+
+## 支持的题型
+
+| 题型 | 回答方式 |
+|---|---|
+| 3x3，图片固定 | 每个方格一个是/否问题，一次模型调用完成 |
+| 3x3，方格会被替换 | 同上，新方格出现后再逐个检查 |
+| 4x4，一张图切成多个方格 | 在 Liquid API 上由模型框出物体，在其他服务上每个方格一个问题 |
+
+概率在 0.35 到 0.65 之间的方格会再问一次。如果仍在这个范围内，Captain 会换一道新题，而不是猜测。
+
+## 确认 token 被接受
+
+设置 `verifyEndpoint` 后，从两处查看结果：
+
+- **目标站点拒绝了 token：** 任务以 `fail` 结束，原因是 `verify_rejected`。
+- **无法读取校验结果：** 任务仍以 `success` 结束，但 `GET /v1/runs/:id` 返回的运行记录中，`detail.verification.available` 为 `false`。
+
+## 限制
+
+- Google 经常拒绝看起来正确的答案并给出新题。在 50 次的基准测试中，每次求解平均 1.9 轮，最多 5 轮。
+- 同一地址反复尝试后，Google 会停止出题。测试中这发生在 9 到 17 次之后，任务随后以 `blocked` 失败。
+- 不支持音频题、隐形 reCAPTCHA 和 reCAPTCHA v3。

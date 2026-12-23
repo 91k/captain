@@ -30,6 +30,7 @@ import { config } from './config.js';
 import { noopProgress, type Service, type ServiceEnv, type VerifyOutcome } from './contract.js';
 import { AppError, toAppError, type ErrorCode } from './errors.js';
 import { keyName } from './model/decisions.js';
+import type { Settings } from './settings.js';
 import { computeStats, readRecords } from './stats.js';
 import { describeIssues, type TaskStore, type TaskView } from './tasks.js';
 
@@ -41,12 +42,18 @@ export interface ApiOptions {
   requireAuth: boolean;
   /** JSONL files /v1/stats reads. */
   statsFiles?: string[];
+  /** What the web panel changed: API keys and disabled services. */
+  settings?: Settings;
+  /** The web panel, served under /panel with its own sign-in. */
+  panel?: Hono;
 }
 
 /** The HTTP status each error code answers with. */
 const STATUS_BY_CODE: Record<ErrorCode, ContentfulStatusCode> = {
   invalid_request: 400,
   unauthorized: 401,
+  service_disabled: 403,
+  rate_limited: 429,
   not_found: 404,
   gone: 410,
   conflict: 409,
@@ -130,17 +137,28 @@ export function createApp(options: ApiOptions): Hono {
 
   app.notFound((c) => c.json(errorBody('not_found', 'no such route', false), 404));
 
-  // Auth: every route but the health check needs the bearer token. The
+  // Auth: every route but the health check needs the bearer token or an API
+  // key from the panel. The panel has its own sign-in. The
   // comparison is timing-safe because this is the only thing standing between
   // a non-loopback bind and an open solver.
   app.use('*', async (c, next) => {
-    if (!options.requireAuth) return next();
-    if (c.req.path === '/v1/health') return next();
-    if (!bearerMatches(c.req.header('Authorization') ?? '', options.token)) {
+    if (!options.requireAuth && !options.settings?.read().requireKey) return next();
+    if (c.req.path === '/' || c.req.path === '/v1/health') return next();
+    if (options.panel && (c.req.path === '/panel' || c.req.path.startsWith('/panel/'))) return next();
+    const header = c.req.header('Authorization') ?? '';
+    const key = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : '';
+    if (!bearerMatches(header, options.token) && !(key && options.settings?.useKey(key))) {
       return c.json(errorBody('unauthorized', 'a valid bearer token is required', false), 401);
     }
     return next();
   });
+
+  if (options.panel) {
+    app.get('/', (c) => c.redirect('/panel/'));
+    app.route('/panel', options.panel);
+  }
+
+  const enabled = (service: Service): boolean => !options.settings?.read().disabledServices.includes(service.id);
 
   // Create a task. The body is flat: "type" picks the service.
   app.post('/v1/tasks', async (c) => {
@@ -151,6 +169,8 @@ export function createApp(options: ApiOptions): Hono {
     }
     const service = options.services.find((candidate) => candidate.id === type);
     if (!service) throw new AppError('invalid_request', 'unknown service: ' + type);
+
+    if (!enabled(service)) throw new AppError('service_disabled', type + ' is turned off in the panel');
 
     const wait = parseWait(c.req.query('wait'));
     const { type: _type, ...input } = body;
@@ -240,7 +260,7 @@ export function createApp(options: ApiOptions): Hono {
     c.json(
       {
         ok: true,
-        services: options.services.map((service) => service.id),
+        services: options.services.filter(enabled).map((service) => service.id),
         queue: options.store.queueDepth(),
         model: { configured: ((name) => !name || Boolean(process.env[name]))(keyName()) }
       },

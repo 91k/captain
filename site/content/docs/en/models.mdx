@@ -1,0 +1,44 @@
+---
+title: Model results
+description: How each decision model did on each captcha, and what it cost.
+---
+
+
+| If you want | Use | Why |
+|---|---|---|
+| The best balance | `liquid/d1.3` | 25 of 25 live reCAPTCHA solves at $0.044 per 1,000 |
+| The lowest hosted cost | `perplexity/pplx-decider-flash-v1.2` | $0.037 per 1,000, but 20 of 25 solved |
+| The best eye for images | `baseten/groundhog-1` | 84 of 100 grids fully right offline. Not tested live. |
+| No model bill | `d1-2B` | Runs on your machine. Tested on GeeTest only. |
+
+[Choose a model](/guides/models/) shows how to connect one.
+
+## reCAPTCHA v2, live
+
+A solve counts only when the target's own server accepted the token. Cost is the model's bill per 1,000 accepted solves, without proxies. Every run used Docker, with 10 tasks at a time.
+
+<ModelTable service="recaptcha-v2" />
+
+Compare rows with care, because the setups differ. Rows marked *older harness* ran before fixes to the solver, so they understate those models.
+
+## reCAPTCHA v2, offline
+
+Each model answered the same 100 labelled 3x3 grids, without a browser. A grid counts only if every tile is right. Cost is per 1,000 grids.
+
+<ModelTable service="recaptcha-v2-offline" />
+
+This measures how well a model sees, not whether it solves captchas. Live runs score higher because the solver can look twice or ask for a new challenge.
+
+## GeeTest v4 slide
+
+<ModelTable service="geetest-v4-slider" />
+
+Offline rows replay 40 saved challenges. Captain also solves all 40 with no model, so these rows show that a model works rather than which one is best.
+
+## All image models
+
+Decision models charge for input only. Prices are from OpenRouter on December 19, 2026. *Tested* includes offline tests.
+
+<ModelTable />
+
+Tested another one? [Add your results](/project/contributing/#benchmark-a-model).
